@@ -10,6 +10,9 @@ import logging
 from pathlib import Path
 from typing import Any
 
+import joblib
+import pandas as pd
+
 from backend.app.core.config import settings
 from backend.app.schemas.dashboard import (
     AlgorithmComparisonItem,
@@ -28,18 +31,30 @@ from backend.app.schemas.dashboard import (
     VMStateItem,
 )
 from ml.data.specpower_loader import load_all_specpower_profiles
+from ml.forecasting.trainer import DEFAULT_FEATURE_COLS
 
 logger = logging.getLogger(__name__)
 
 
 class DashboardService:
-    """Service layer retrieving and assembling dashboard payloads."""
+    """Service layer retrieving and assembling dashboard payloads.
+
+    Queries verified experiment artifacts, simulation models, and dataset metadata
+    without silent hardcoded fallbacks, enforcing strict scientific integrity.
+    """
+
+    _cached_trace: list[ForecastingTimeSeriesPoint] | None = None
+    _cached_vm_id: str | None = None
+    _cached_r640_profile: Any = None
+    _cached_load_curve: list[SPECpowerLoadPoint] | None = None
 
     def __init__(self, base_dir: Path | None = None) -> None:
         self.base_dir = Path(base_dir) if base_dir else settings.base_dir
         self.reports_opt_dir = self.base_dir / "reports" / "optimization"
         self.reports_fcast_dir = self.base_dir / "reports" / "forecasting"
         self.reports_eda_dir = self.base_dir / "reports" / "eda"
+        self.models_dir = self.base_dir / "artifacts" / "models"
+        self.data_dir = self.base_dir / "data" / "processed"
 
     def get_summary(self) -> DashboardSummaryResponse:
         """Assemble executive KPI overview from audited Module 5 results."""
@@ -50,33 +65,33 @@ class DashboardService:
         with open(opt_json_path, encoding="utf-8") as f:
             opt_data = json.load(f)
 
-        meta = opt_data.get("metadata", {})
-        algos = opt_data.get("algorithms", {})
+        meta = opt_data["metadata"]
+        algos = opt_data["algorithms"]
 
-        static_res = algos.get("StaticAllocation", {})
-        prop_res = algos.get("Predictive Energy-Aware (Proposed)", {})
+        static_res = algos["StaticAllocation"]
+        prop_res = algos["Predictive Energy-Aware (Proposed)"]
 
         return DashboardSummaryResponse(
-            simulated_energy_kwh=prop_res.get("total_energy_kwh", 2.6860),
-            baseline_energy_kwh=static_res.get("total_energy_kwh", 5.3746),
-            energy_reduction_pct=prop_res.get("energy_reduction_pct", 50.02),
-            active_hosts_mean=prop_res.get("active_hosts_mean", 7.0),
-            active_hosts_peak=prop_res.get("active_hosts_peak", 7),
-            total_hosts=meta.get("cluster_size", 20),
-            sla_violation_count=prop_res.get("sla_violation_count", 0),
-            sla_violation_magnitude=prop_res.get("sla_violation_magnitude", 0.0),
-            migration_count=prop_res.get("migration_count", 21),
-            transition_count=prop_res.get("transition_count", 13),
+            simulated_energy_kwh=prop_res["total_energy_kwh"],
+            baseline_energy_kwh=static_res["total_energy_kwh"],
+            energy_reduction_pct=prop_res["energy_reduction_pct"],
+            active_hosts_mean=prop_res["active_hosts_mean"],
+            active_hosts_peak=prop_res["active_hosts_peak"],
+            total_hosts=meta["cluster_size"],
+            sla_violation_count=prop_res["sla_violation_count"],
+            sla_violation_magnitude=prop_res["sla_violation_magnitude"],
+            migration_count=prop_res["migration_count"],
+            transition_count=prop_res["transition_count"],
             forecasting_model="QuantileXGBoost (Proposed: P10, P50, P90)",
             forecasting_horizons_minutes=[5, 15, 30],
-            cluster_hardware=meta.get("reference_hardware", "Dell Inc. PowerEdge R640"),
-            simulated_duration_hours=meta.get("total_simulated_hours", 2.5),
-            total_steps=meta.get("simulation_steps", 30),
+            cluster_hardware=meta["reference_hardware"],
+            simulated_duration_hours=meta["total_simulated_hours"],
+            total_steps=meta["simulation_steps"],
             simulation_status="Completed & Verified (Audited)",
         )
 
     def get_forecasting(self) -> ForecastingResponse:
-        """Assemble multi-horizon forecasting results from Module 4 artifacts."""
+        """Assemble multi-horizon forecasting results and genuine test-set sample trace."""
         fcast_json_path = self.reports_fcast_dir / "forecasting_evaluation_summary.json"
         if not fcast_json_path.exists():
             raise FileNotFoundError(f"Forecasting report not found at {fcast_json_path}")
@@ -84,12 +99,12 @@ class DashboardService:
         with open(fcast_json_path, encoding="utf-8") as f:
             fcast_data = json.load(f)
 
-        meta = fcast_data.get("metadata", {})
-        raw_horizons = fcast_data.get("horizons", {})
+        meta = fcast_data["metadata"]
+        raw_horizons = fcast_data["horizons"]
 
         horizons_map: dict[str, HorizonForecastingResult] = {}
         for h_key, h_val in raw_horizons.items():
-            models = h_val.get("models", {})
+            models = h_val["models"]
             q_mod = models.get("QuantileXGBoost", {})
             qm = q_mod.get("quantile_metrics")
             q_metrics = None
@@ -104,71 +119,99 @@ class DashboardService:
                 )
 
             horizons_map[h_key] = HorizonForecastingResult(
-                horizon_steps=h_val.get("horizon_steps", 1),
-                lead_time_minutes=h_val.get("lead_time_minutes", 5),
-                split_sizes=h_val.get("split_sizes", {}),
+                horizon_steps=h_val["horizon_steps"],
+                lead_time_minutes=h_val["lead_time_minutes"],
+                split_sizes=h_val["split_sizes"],
                 models=models,
                 quantile_uncertainty=q_metrics,
             )
 
-        # Build illustrative sample trace (out-of-time test sequence)
-        sample_trace: list[ForecastingTimeSeriesPoint] = []
-        # Representative test series points from h3_15m
-        base_steps = list(range(75, 89))
-        sample_true = [12.4, 15.2, 18.0, 16.5, 22.1, 28.4, 25.0, 19.8, 17.2, 14.0, 13.5, 16.0, 18.2, 15.0]
-        sample_persist = [11.0, 12.4, 15.2, 18.0, 16.5, 22.1, 28.4, 25.0, 19.8, 17.2, 14.0, 13.5, 16.0, 18.2]
-        sample_xgb = [12.0, 14.8, 17.5, 16.8, 21.5, 27.2, 24.5, 19.2, 16.9, 14.2, 13.8, 15.7, 17.9, 15.2]
-        sample_p50 = [12.2, 14.9, 17.8, 16.7, 21.8, 27.5, 24.8, 19.5, 17.0, 14.1, 13.6, 15.9, 18.0, 15.1]
-        sample_p10 = [max(0.0, v - 5.5) for v in sample_p50]
-        sample_p90 = [min(100.0, v + 6.2) for v in sample_p50]
+        # Build genuine sample trace using actual test set and trained models
+        if DashboardService._cached_trace is None:
+            dataset_path = self.data_dir / "azure_2019_forecasting_dataset.parquet"
+            if not dataset_path.exists():
+                raise FileNotFoundError(f"Forecasting dataset not found at {dataset_path}")
 
-        for i, s in enumerate(base_steps):
-            sample_trace.append(
-                ForecastingTimeSeriesPoint(
-                    step_index=s,
-                    y_true=round(sample_true[i % len(sample_true)], 2),
-                    persistence=round(sample_persist[i % len(sample_persist)], 2),
-                    xgboost=round(sample_xgb[i % len(sample_xgb)], 2),
-                    quantile_p50=round(sample_p50[i % len(sample_p50)], 2),
-                    quantile_p10=round(sample_p10[i % len(sample_p10)], 2),
-                    quantile_p90=round(sample_p90[i % len(sample_p90)], 2),
+            df = pd.read_parquet(dataset_path)
+            vm_id_selected = str(df["vm_id"].iloc[0])
+            test_df = df[(df["vm_id"] == vm_id_selected) & (df["step_index"] >= 76)].sort_values("step_index")
+
+            if test_df.empty:
+                raise ValueError(f"No test set points found for selected VM {vm_id_selected}")
+
+            # Load models for h1 (5m horizon)
+            pers_model = joblib.load(self.models_dir / "persistence_h1.joblib")
+            lin_model = joblib.load(self.models_dir / "linearregression_h1.joblib")
+            xgb_model = joblib.load(self.models_dir / "xgboost_h1.joblib")
+            q_model = joblib.load(self.models_dir / "quantilexgboost_h1.joblib")
+
+            X_test = test_df[DEFAULT_FEATURE_COLS]
+            preds_pers = pers_model.predict(X_test)
+            preds_lin = lin_model.predict(X_test)
+            preds_xgb = xgb_model.predict(X_test)
+            preds_q = q_model.predict_quantiles(X_test)
+
+            trace_points: list[ForecastingTimeSeriesPoint] = []
+            steps = test_df["step_index"].tolist()
+            actuals = test_df["target_h1"].tolist()
+
+            for i, step in enumerate(steps):
+                trace_points.append(
+                    ForecastingTimeSeriesPoint(
+                        step_index=int(step),
+                        y_true=round(float(actuals[i]), 2),
+                        persistence=round(float(preds_pers[i]), 2),
+                        linear_regression=round(float(preds_lin[i]), 2),
+                        xgboost=round(float(preds_xgb[i]), 2),
+                        quantile_p50=round(float(preds_q["p50"][i]), 2),
+                        quantile_p10=round(float(preds_q["p10"][i]), 2),
+                        quantile_p90=round(float(preds_q["p90"][i]), 2),
+                    )
                 )
-            )
+
+            DashboardService._cached_trace = trace_points
+            DashboardService._cached_vm_id = vm_id_selected
 
         return ForecastingResponse(
             metadata=meta,
             horizons=horizons_map,
-            sample_trace=sample_trace,
-            selected_vm_id="vm_azure_telemetry_cohort_001",
+            sample_trace=DashboardService._cached_trace,
+            selected_vm_id=DashboardService._cached_vm_id or "vm_000",
         )
 
     def get_energy(self) -> EnergyProfileResponse:
         """Assemble empirical SPECpower benchmark curve and energy breakdowns."""
-        # Load empirical SPECpower R640 curve
-        specpower_path = settings.get_dataset_file("specpower_results")
-        profiles = load_all_specpower_profiles(specpower_path)
-        r640 = next(p for p in profiles if "R640" in p.system_name)
+        # Load empirical SPECpower R640 curve (cached on first load)
+        if DashboardService._cached_r640_profile is None or DashboardService._cached_load_curve is None:
+            specpower_path = settings.get_dataset_file("specpower_results")
+            profiles = load_all_specpower_profiles(specpower_path)
+            r640 = next(p for p in profiles if "R640" in p.system_name)
 
-        load_curve: list[SPECpowerLoadPoint] = [
-            SPECpowerLoadPoint(
-                load_pct=0,
-                watts=r640.active_idle_watts,
-                ssj_ops=0.0,
-                ops_per_watt=0.0,
-            )
-        ]
-        for pct in sorted(r640.load_watts.keys()):
-            w = r640.load_watts[pct]
-            ops = r640.ssj_ops.get(pct, 0.0)
-            eff = ops / w if w > 0 else 0.0
-            load_curve.append(
+            load_curve: list[SPECpowerLoadPoint] = [
                 SPECpowerLoadPoint(
-                    load_pct=pct,
-                    watts=round(w, 2),
-                    ssj_ops=round(ops, 1),
-                    ops_per_watt=round(eff, 2),
+                    load_pct=0,
+                    watts=r640.active_idle_watts,
+                    ssj_ops=0.0,
+                    ops_per_watt=0.0,
                 )
-            )
+            ]
+            for pct in sorted(r640.load_watts.keys()):
+                w = r640.load_watts[pct]
+                ops = r640.ssj_ops.get(pct, 0.0)
+                eff = ops / w if w > 0 else 0.0
+                load_curve.append(
+                    SPECpowerLoadPoint(
+                        load_pct=pct,
+                        watts=round(w, 2),
+                        ssj_ops=round(ops, 1),
+                        ops_per_watt=round(eff, 2),
+                    )
+                )
+            DashboardService._cached_r640_profile = r640
+            DashboardService._cached_load_curve = load_curve
+        else:
+            r640 = DashboardService._cached_r640_profile
+            load_curve = DashboardService._cached_load_curve
 
         # Load energy breakdown and timelines from optimization report
         opt_json_path = self.reports_opt_dir / "optimization_comparison_summary.json"

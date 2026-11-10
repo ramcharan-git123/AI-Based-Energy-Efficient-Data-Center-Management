@@ -389,6 +389,7 @@ class OptimizationBenchmarkHarness:
         clean_results = {
             "metadata": results["metadata"],
             "algorithms": results["algorithms"],
+            "step_timeseries": results["step_timeseries"],
         }
         with open(clean_json_path, "w", encoding="utf-8") as f:
             json.dump(clean_results, f, indent=2)
