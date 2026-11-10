@@ -1,0 +1,118 @@
+{
+  "report_timestamp": "2026-11-10T12:38:11.526120+00:00",
+  "raw_dataset_source_directory": "D:\\Main el datasets",
+  "tracks": {
+    "track_a_azure_2020": {
+      "dataset_name": "Azure 2020 VM Allocation Packing Trace",
+      "file_name": "packing_trace_zone_a_v1.sqlite",
+      "file_size_mb": 172.73,
+      "status": "VALID",
+      "tables": {
+        "vm": {
+          "record_count": 5559800,
+          "columns": [
+            "vmId",
+            "tenantId",
+            "vmTypeId",
+            "priority",
+            "starttime",
+            "endtime"
+          ],
+          "primary_keys": [
+            "vmId"
+          ]
+        },
+        "vmType": {
+          "record_count": 4619,
+          "columns": [
+            "id",
+            "vmTypeId",
+            "machineId",
+            "core",
+            "memory",
+            "hdd",
+            "ssd",
+            "nic"
+          ],
+          "primary_keys": [
+            "id"
+          ]
+        }
+      },
+      "resource_normalization": {
+        "vm_types_count": 4619,
+        "normalized_core_range": [
+          0.000962,
+          1.0
+        ],
+        "normalized_memory_range": [
+          0.000868,
+          1.0
+        ],
+        "is_ratio_bounded_0_1": true
+      },
+      "sample_audit": {
+        "sampled_records": 100000,
+        "preexisting_vms_count": 100000,
+        "active_at_end_vms_count": 87020
+      },
+      "quality_warnings": [
+        "Found 100000 VMs with negative start times (earliest: -7157.00h). These represent VMs active before the trace logging window began.",
+        "Found 87020 VMs with NULL end times. These represent long-running VMs that did not terminate before trace collection ended."
+      ]
+    },
+    "track_b_azure_2019": {
+      "dataset_name": "Azure 2019 VM CPU Time-Series",
+      "file_analyzed": "trace_data_vm_cpu_readings_vm_cpu_readings-file-1-of-195.csv.gz",
+      "total_files_matching": 3,
+      "file_size_mb": 816.59,
+      "status": "VALID",
+      "sampling_interval": {
+        "unique_timestamps_checked": 4,
+        "median_delta_seconds": 300.0,
+        "is_five_minute_interval": true
+      },
+      "sample_audit": {
+        "records_sampled": 100000,
+        "unique_vms_in_sample": 100000,
+        "cpu_utilization_range": [
+          0.0,
+          99.63
+        ],
+        "anomalous_records_count": 0
+      },
+      "quality_warnings": []
+    },
+    "track_c_specpower": {
+      "dataset_name": "SPECpower_ssj2008 Benchmark Results",
+      "file_name": "power_ssj2008-results-20261110-051230.csv",
+      "file_size_mb": 1.92,
+      "status": "VALID",
+      "total_verified_profiles": 1159,
+      "distinct_hardware_vendors": 62,
+      "top_vendors_by_profile_count": {
+        "Hewlett Packard Enterprise": 184,
+        "Dell Inc.": 131,
+        "Lenovo Global Technology": 128,
+        "Fujitsu": 119,
+        "Acer Incorporated": 81,
+        "IBM Corporation": 58,
+        "Huawei Technologies Co., Ltd": 57,
+        "Hewlett-Packard Company": 55,
+        "Supermicro": 40,
+        "ASUSTeK Computer Inc.": 28
+      },
+      "invariants_verified": {
+        "all_positive_idle_power": true,
+        "all_peak_exceeds_idle": false
+      },
+      "quality_warnings": [
+        "Some benchmark rows record peak load power <= idle power."
+      ]
+    }
+  },
+  "isolation_enforcement": {
+    "cross_dataset_joining_prohibited": true,
+    "reason": "Azure 2020 uses anonymized integer IDs for VM packing experiments. Azure 2019 uses SHA-256 string hashes for workload telemetry. They represent different regions and timeframes and must NOT be merged."
+  }
+}
