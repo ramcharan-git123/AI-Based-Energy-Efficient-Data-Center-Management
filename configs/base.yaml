@@ -1,0 +1,55 @@
+# Central Base Configuration for Phase 1
+environment: "development"
+debug: true
+random_seed: 42
+
+dataset:
+  # Path is configurable via environment variable DATASET_DIR
+  dir: "D:\\Main el datasets"
+  raw_read_only: true
+  files:
+    azure_2020_sqlite: "packing_trace_zone_a_v1.sqlite"
+    azure_2019_schema: "schema.csv"
+    azure_2019_vmtable: "trace_data_vmtable_vmtable.csv.gz"
+    azure_2019_subscriptions: "trace_data_subscriptions_subscriptions.csv.gz"
+    azure_2019_deployments: "trace_data_deployments_deployments.csv.gz"
+    azure_2019_cpu_file_pattern: "trace_data_vm_cpu_readings_vm_cpu_readings-file-*.csv.gz"
+    specpower_results: "power_ssj2008-results-20261110-051230.csv"
+
+simulation:
+  time_step_seconds: 300 # Standard 5-minute trace interval
+  default_cluster_size: 50
+  power_model:
+    type: "specpower_empirical" # or "linear"
+    # Grounded SPECpower benchmark reference (Dell PowerEdge profile)
+    reference_hardware: "Dell PowerEdge R640 (Intel Xeon Platinum 8180)"
+    p_idle_watts: 80.5
+    p_max_watts: 220.0
+    p_standby_watts: 9.5
+  transitions:
+    active_to_standby_latency_sec: 5.0
+    active_to_standby_energy_joules: 402.5 # 5s * 80.5W
+    standby_to_active_latency_sec: 60.0
+    standby_to_active_energy_joules: 13200.0 # 60s * 220W boot power
+  sla:
+    max_utilization_threshold: 1.0 # 100% capacity invariant
+    oversubscription_penalty_weight: 1.0
+
+optimization_p1:
+  baselines:
+    - "static"
+    - "first_fit_decreasing"
+    - "best_fit_decreasing"
+    - "threshold_consolidation"
+  thresholds:
+    upper_cpu_utilization: 0.80
+    lower_cpu_utilization: 0.20
+  proposed_initial:
+    name: "uncertainty_buffered"
+    safety_buffer_alpha: 0.15
+
+logging:
+  level: "INFO"
+  format: "%(asctime)s | %(levelname)-8s | %(name)s:%(funcName)s:%(lineno)d - %(message)s"
+  file_logging: true
+  log_dir: "logs"

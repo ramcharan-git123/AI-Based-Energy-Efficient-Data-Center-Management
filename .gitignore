@@ -1,0 +1,51 @@
+# Python bytecode and virtual environment
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+env/
+
+# Environment and sensitive variables
+.env
+!.env.example
+
+# Raw and processed datasets (strictly external or gitignored)
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+data/interim/*
+!data/interim/.gitkeep
+
+# IDE and OS files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Testing and coverage artifacts
+.pytest_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# Build and package artifacts
+build/
+dist/
+*.egg-info/
+
+# Logs and runtime reports
+logs/*.log
+!logs/.gitkeep
+reports/*.html
+reports/*.pdf
+!reports/.gitkeep
+
+# Node / Frontend build (for future use)
+node_modules/
+frontend/dist/
