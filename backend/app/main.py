@@ -1,9 +1,13 @@
 """FastAPI Application Entry Point."""
 
+from pathlib import Path
+
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
+from backend.app.api.v1.dashboard import router as dashboard_router
 from backend.app.core.config import settings
 from backend.app.core.exceptions import DataCenterException, DatasetNotFoundError
 from backend.app.core.logging import get_logger
@@ -26,6 +30,19 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Mount API Routers
+app.include_router(dashboard_router, prefix="/api/v1")
+
+# Mount Static UI Distribution if built
+frontend_dist = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
+if frontend_dist.exists() and (frontend_dist / "index.html").exists():
+    app.mount("/assets", StaticFiles(directory=str(frontend_dist / "assets")), name="frontend_assets")
+
+    @app.get("/", include_in_schema=False)
+    async def serve_root_dashboard() -> FileResponse:
+        """Serve built React dashboard SPA at root path."""
+        return FileResponse(frontend_dist / "index.html")
 
 
 @app.exception_handler(DatasetNotFoundError)

@@ -105,3 +105,38 @@ Interactive OpenAPI documentation is available at: `http://127.0.0.1:8000/docs`
 .\.venv\Scripts\ruff check .
 .\.venv\Scripts\ruff format --check .
 ```
+
+---
+
+## 5. Research Dashboard & System Integration (Module 6)
+
+The project includes an interactive research dashboard built with React 18, TypeScript, and Vite, tightly integrated with the FastAPI backend.
+
+### Launching the Dashboard (Single-Server Integrated Mode)
+When the frontend is built (`frontend/dist`), FastAPI serves the web application directly at the root URL:
+
+```powershell
+.\.venv\Scripts\uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --reload
+```
+Navigate to:
+- **Interactive Research Dashboard**: [http://127.0.0.1:8000](http://127.0.0.1:8000)
+- **FastAPI OpenAPI Documentation**: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
+- **ReDoc Interactive Reference**: [http://127.0.0.1:8000/redoc](http://127.0.0.1:8000/redoc)
+
+### Frontend Development Mode (Hot-Reload)
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+Navigate to: [http://localhost:3000](http://localhost:3000) (Proxies `/api` requests to port 8000).
+
+### Dashboard Views
+1. **Executive Overview**: High-level KPIs, audited 50.02% energy reduction vs static baseline, peak active hosts, and hardware profile.
+2. **Workload Forecasting Engine**: Multi-horizon forecast view (5m, 15m, 30m), empirical $P_{10}/P_{50}/P_{90}$ uncertainty bands, Actual vs Predicted chart, and error metrics table.
+3. **SPECpower Server Energy Analysis**: Measured power load curve for Dell PowerEdge R640, ssj_ops/W efficiency curve (peak at 70%), energy state breakdowns, and power timeline.
+4. **Optimization Benchmarks**: Audited 5-algorithm comparative table, Pareto trade-off scatter plot, and architectural findings on predictive safety buffers.
+5. **Virtual Data Center Simulation**: 20-host cluster topology grid, CPU/RAM utilization gauges, interactive host inspector, and real-time event log.
+6. **Datasets & Integrity**: Track A (Azure 2020), Track B (Azure 2019), and Track C (SPECpower) metadata, track separation guarantees, and simulation disclaimers.
+
+For detailed architecture and API schema specifications, see [documentation/dashboard_guide.md](documentation/dashboard_guide.md).
