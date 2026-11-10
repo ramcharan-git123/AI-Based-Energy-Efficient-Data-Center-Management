@@ -53,11 +53,13 @@ class DataCenterSimulator:
         time_step_seconds: int = 300,  # 5-minute default
         power_profile: ServerPowerProfile | None = None,
         initial_state: HostPowerState = HostPowerState.ACTIVE,
+        migration_energy_kwh: float = 0.0005,  # ~1.8 kJ (180W over 10s transfer)
         random_seed: int = 42,
     ) -> None:
         self.random_seed = random_seed
         self.time_step_seconds = time_step_seconds
         self.time_step_hours = time_step_seconds / 3600.0
+        self.migration_energy_kwh = migration_energy_kwh
 
         self.cluster = cluster or DataCenterCluster.create(
             size=cluster_size,
@@ -70,6 +72,7 @@ class DataCenterSimulator:
         self.current_time_seconds: int = 0
         self.cumulative_energy_kwh: float = 0.0
         self.cumulative_transition_energy_kwh: float = 0.0
+        self.cumulative_migration_energy_kwh: float = 0.0
         self.total_transitions_count: int = 0
 
         self.history: list[StepMetrics] = []
@@ -107,10 +110,14 @@ class DataCenterSimulator:
         target_host_id: str,
         reason: str = "consolidation",
     ) -> bool:
-        """Migrate an allocated VM to a different host."""
-        return self.allocation_manager.migrate_vm(
+        """Migrate an allocated VM to a different host and account for migration energy."""
+        success = self.allocation_manager.migrate_vm(
             vm_id, target_host_id, step_index=self.current_step, reason=reason
         )
+        if success:
+            self.cumulative_migration_energy_kwh += self.migration_energy_kwh
+            self.cumulative_energy_kwh += self.migration_energy_kwh
+        return success
 
     def transition_host(
         self,
@@ -215,10 +222,12 @@ class DataCenterSimulator:
             "simulated_duration_hours": round(len(df) * self.time_step_hours, 2),
             "total_energy_kwh": round(self.cumulative_energy_kwh, 4),
             "transition_energy_kwh": round(self.cumulative_transition_energy_kwh, 4),
+            "migration_energy_kwh": round(self.cumulative_migration_energy_kwh, 4),
             "mean_power_watts": round(float(df["instantaneous_power_watts"].mean()), 2),
             "peak_power_watts": round(float(df["instantaneous_power_watts"].max()), 2),
             "mean_cpu_utilization": round(float(df["mean_cpu_utilization"].mean()), 4),
             "total_sla_violations": int(df["oversubscribed_hosts"].sum()),
+            "total_sla_violation_magnitude": round(float(df["sla_violation_magnitude"].sum()), 4),
             "total_successful_allocations": self.allocation_manager.successful_allocations,
             "total_failed_allocations": self.allocation_manager.failed_allocations,
             "total_successful_migrations": self.allocation_manager.successful_migrations,
