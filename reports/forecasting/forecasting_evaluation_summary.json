@@ -1,0 +1,373 @@
+{
+  "metadata": {
+    "total_records": 8686,
+    "unique_vms": 100,
+    "total_time_steps": 89,
+    "feature_count": 19,
+    "features": [
+      "avg_cpu",
+      "min_cpu",
+      "max_cpu",
+      "hour_sin",
+      "hour_cos",
+      "avg_cpu_lag_1",
+      "avg_cpu_lag_2",
+      "avg_cpu_lag_3",
+      "avg_cpu_roll_min_3",
+      "avg_cpu_roll_max_3",
+      "avg_cpu_roll_mean_3",
+      "avg_cpu_roll_std_3",
+      "avg_cpu_roll_min_6",
+      "avg_cpu_roll_max_6",
+      "avg_cpu_roll_mean_6",
+      "avg_cpu_roll_std_6",
+      "cpu_delta_1",
+      "cpu_spread",
+      "peak_to_avg_ratio"
+    ]
+  },
+  "horizons": {
+    "h1_5m": {
+      "horizon_steps": 1,
+      "lead_time_minutes": 5,
+      "split_sizes": {
+        "train": 5764,
+        "val": 1261,
+        "test": 1261
+      },
+      "models": {
+        "Persistence": {
+          "metrics": {
+            "mae": 2.5085,
+            "rmse": 6.9527,
+            "r2": 0.8391,
+            "smape": 22.35,
+            "smoothed_mape": 30.58
+          },
+          "relative_improvements": {
+            "mae_reduction_pct": 0.0,
+            "rmse_reduction_pct": 0.0
+          },
+          "per_vm_mae_stats": {
+            "median": 1.022,
+            "mean": 2.5085,
+            "p25": 0.3907,
+            "p75": 3.1029
+          }
+        },
+        "LinearRegression": {
+          "metrics": {
+            "mae": 2.4802,
+            "rmse": 6.3484,
+            "r2": 0.8658,
+            "smape": 25.2,
+            "smoothed_mape": 35.27
+          },
+          "relative_improvements": {
+            "mae_reduction_pct": 1.13,
+            "rmse_reduction_pct": 8.69
+          },
+          "per_vm_mae_stats": {
+            "median": 1.0697,
+            "mean": 2.4802,
+            "p25": 0.4872,
+            "p75": 2.8107
+          }
+        },
+        "RandomForest": {
+          "metrics": {
+            "mae": 2.3444,
+            "rmse": 5.9619,
+            "r2": 0.8817,
+            "smape": 22.69,
+            "smoothed_mape": 39.78
+          },
+          "relative_improvements": {
+            "mae_reduction_pct": 6.54,
+            "rmse_reduction_pct": 14.25
+          },
+          "per_vm_mae_stats": {
+            "median": 1.0207,
+            "mean": 2.3444,
+            "p25": 0.4417,
+            "p75": 2.4014
+          }
+        },
+        "XGBoost": {
+          "metrics": {
+            "mae": 2.2681,
+            "rmse": 5.938,
+            "r2": 0.8826,
+            "smape": 23.28,
+            "smoothed_mape": 40.78
+          },
+          "relative_improvements": {
+            "mae_reduction_pct": 9.58,
+            "rmse_reduction_pct": 14.59
+          },
+          "per_vm_mae_stats": {
+            "median": 0.8501,
+            "mean": 2.2681,
+            "p25": 0.4644,
+            "p75": 2.2477
+          }
+        },
+        "QuantileXGBoost": {
+          "metrics": {
+            "mae": 2.4151,
+            "rmse": 7.4962,
+            "r2": 0.8129,
+            "smape": 18.38,
+            "smoothed_mape": 21.71
+          },
+          "relative_improvements": {
+            "mae_reduction_pct": 3.72,
+            "rmse_reduction_pct": -7.82
+          },
+          "quantile_metrics": {
+            "pinball_loss_p10": 0.4732,
+            "pinball_loss_p50": 1.2075,
+            "pinball_loss_p90": 1.068,
+            "mean_pinball_loss": 0.9163,
+            "picp_coverage_pct": 89.61,
+            "mpiw_width": 10.9139
+          },
+          "per_vm_mae_stats": {
+            "median": 0.7002,
+            "mean": 2.4151,
+            "p25": 0.3433,
+            "p75": 1.8371
+          }
+        }
+      }
+    },
+    "h3_15m": {
+      "horizon_steps": 3,
+      "lead_time_minutes": 15,
+      "split_sizes": {
+        "train": 5663,
+        "val": 1164,
+        "test": 1261
+      },
+      "models": {
+        "Persistence": {
+          "metrics": {
+            "mae": 3.2145,
+            "rmse": 9.6986,
+            "r2": 0.6869,
+            "smape": 25.13,
+            "smoothed_mape": 47.07
+          },
+          "relative_improvements": {
+            "mae_reduction_pct": 0.0,
+            "rmse_reduction_pct": 0.0
+          },
+          "per_vm_mae_stats": {
+            "median": 1.1706,
+            "mean": 3.2145,
+            "p25": 0.4374,
+            "p75": 3.3815
+          }
+        },
+        "LinearRegression": {
+          "metrics": {
+            "mae": 3.018,
+            "rmse": 8.557,
+            "r2": 0.7563,
+            "smape": 25.31,
+            "smoothed_mape": 46.66
+          },
+          "relative_improvements": {
+            "mae_reduction_pct": 6.11,
+            "rmse_reduction_pct": 11.77
+          },
+          "per_vm_mae_stats": {
+            "median": 1.1409,
+            "mean": 3.018,
+            "p25": 0.4375,
+            "p75": 2.7713
+          }
+        },
+        "RandomForest": {
+          "metrics": {
+            "mae": 3.0677,
+            "rmse": 8.5818,
+            "r2": 0.7549,
+            "smape": 27.02,
+            "smoothed_mape": 80.94
+          },
+          "relative_improvements": {
+            "mae_reduction_pct": 4.57,
+            "rmse_reduction_pct": 11.52
+          },
+          "per_vm_mae_stats": {
+            "median": 0.9394,
+            "mean": 3.0677,
+            "p25": 0.5491,
+            "p75": 2.7682
+          }
+        },
+        "XGBoost": {
+          "metrics": {
+            "mae": 2.9756,
+            "rmse": 8.4936,
+            "r2": 0.7599,
+            "smape": 25.76,
+            "smoothed_mape": 69.37
+          },
+          "relative_improvements": {
+            "mae_reduction_pct": 7.43,
+            "rmse_reduction_pct": 12.42
+          },
+          "per_vm_mae_stats": {
+            "median": 0.9739,
+            "mean": 2.9756,
+            "p25": 0.3973,
+            "p75": 2.6424
+          }
+        },
+        "QuantileXGBoost": {
+          "metrics": {
+            "mae": 3.1349,
+            "rmse": 10.1183,
+            "r2": 0.6592,
+            "smape": 20.94,
+            "smoothed_mape": 32.65
+          },
+          "relative_improvements": {
+            "mae_reduction_pct": 2.48,
+            "rmse_reduction_pct": -4.33
+          },
+          "quantile_metrics": {
+            "pinball_loss_p10": 0.662,
+            "pinball_loss_p50": 1.5674,
+            "pinball_loss_p90": 1.3205,
+            "mean_pinball_loss": 1.1833,
+            "picp_coverage_pct": 86.6,
+            "mpiw_width": 11.7033
+          },
+          "per_vm_mae_stats": {
+            "median": 0.7306,
+            "mean": 3.1349,
+            "p25": 0.3168,
+            "p75": 2.065
+          }
+        }
+      }
+    },
+    "h6_30m": {
+      "horizon_steps": 6,
+      "lead_time_minutes": 30,
+      "split_sizes": {
+        "train": 5466,
+        "val": 1164,
+        "test": 1164
+      },
+      "models": {
+        "Persistence": {
+          "metrics": {
+            "mae": 3.581,
+            "rmse": 10.3508,
+            "r2": 0.6491,
+            "smape": 26.03,
+            "smoothed_mape": 41.78
+          },
+          "relative_improvements": {
+            "mae_reduction_pct": 0.0,
+            "rmse_reduction_pct": 0.0
+          },
+          "per_vm_mae_stats": {
+            "median": 1.2712,
+            "mean": 3.581,
+            "p25": 0.3923,
+            "p75": 4.1915
+          }
+        },
+        "LinearRegression": {
+          "metrics": {
+            "mae": 3.4162,
+            "rmse": 9.504,
+            "r2": 0.7042,
+            "smape": 28.67,
+            "smoothed_mape": 45.39
+          },
+          "relative_improvements": {
+            "mae_reduction_pct": 4.6,
+            "rmse_reduction_pct": 8.18
+          },
+          "per_vm_mae_stats": {
+            "median": 1.1493,
+            "mean": 3.4162,
+            "p25": 0.4644,
+            "p75": 2.9439
+          }
+        },
+        "RandomForest": {
+          "metrics": {
+            "mae": 3.3756,
+            "rmse": 9.361,
+            "r2": 0.713,
+            "smape": 26.45,
+            "smoothed_mape": 114.01
+          },
+          "relative_improvements": {
+            "mae_reduction_pct": 5.74,
+            "rmse_reduction_pct": 9.56
+          },
+          "per_vm_mae_stats": {
+            "median": 0.9718,
+            "mean": 3.3756,
+            "p25": 0.4851,
+            "p75": 2.8958
+          }
+        },
+        "XGBoost": {
+          "metrics": {
+            "mae": 3.229,
+            "rmse": 9.2374,
+            "r2": 0.7205,
+            "smape": 26.57,
+            "smoothed_mape": 89.11
+          },
+          "relative_improvements": {
+            "mae_reduction_pct": 9.83,
+            "rmse_reduction_pct": 10.76
+          },
+          "per_vm_mae_stats": {
+            "median": 0.8839,
+            "mean": 3.229,
+            "p25": 0.3865,
+            "p75": 2.8346
+          }
+        },
+        "QuantileXGBoost": {
+          "metrics": {
+            "mae": 3.5354,
+            "rmse": 11.6768,
+            "r2": 0.5535,
+            "smape": 22.35,
+            "smoothed_mape": 35.45
+          },
+          "relative_improvements": {
+            "mae_reduction_pct": 1.27,
+            "rmse_reduction_pct": -12.81
+          },
+          "quantile_metrics": {
+            "pinball_loss_p10": 0.7122,
+            "pinball_loss_p50": 1.7677,
+            "pinball_loss_p90": 1.425,
+            "mean_pinball_loss": 1.3016,
+            "picp_coverage_pct": 86.17,
+            "mpiw_width": 11.6806
+          },
+          "per_vm_mae_stats": {
+            "median": 0.8387,
+            "mean": 3.5354,
+            "p25": 0.3528,
+            "p75": 2.185
+          }
+        }
+      }
+    }
+  }
+}

@@ -34,10 +34,13 @@ Thumbs.db
 htmlcov/
 coverage.xml
 
-# Build and package artifacts
+# Build, package, and model artifacts
 build/
 dist/
 *.egg-info/
+artifacts/models/*.joblib
+artifacts/*.joblib
+!artifacts/.gitkeep
 
 # Logs and runtime reports
 logs/*.log

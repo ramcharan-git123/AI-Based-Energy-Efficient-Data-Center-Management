@@ -73,6 +73,8 @@ class AppSettings(BaseModel):
     environment: str = "development"
     debug: bool = True
     random_seed: int = 42
+    base_dir: Path = Field(default=WORKSPACE_ROOT)
+    data_dir: Path = Field(default=WORKSPACE_ROOT / "data")
     dataset_dir: Path = Field(default=Path(r"D:\Main el datasets"))
     dataset_files: DatasetFilesConfig = Field(default_factory=DatasetFilesConfig)
     simulation: SimulationConfig = Field(default_factory=SimulationConfig)
