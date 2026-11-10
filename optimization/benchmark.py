@@ -18,6 +18,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 from backend.app.core.config import settings
@@ -51,7 +52,11 @@ class OptimizationBenchmarkHarness:
         random_seed: int = 42,
         time_step_seconds: int = 300,  # 5-minute intervals
         weights: MultiObjectiveWeights | None = None,
+        sla_target_headroom: float = 0.85,
+        workload_regime: str = "nominal",
         reports_dir: Path | None = None,
+        save_summary: bool = True,
+        sample_vms_randomly: bool = False,
     ) -> None:
         self.cluster_size = cluster_size
         self.vm_count = vm_count
@@ -59,6 +64,10 @@ class OptimizationBenchmarkHarness:
         self.random_seed = random_seed
         self.time_step_seconds = time_step_seconds
         self.weights = weights or MultiObjectiveWeights()
+        self.sla_target_headroom = sla_target_headroom
+        self.workload_regime = workload_regime
+        self.save_summary = save_summary
+        self.sample_vms_randomly = sample_vms_randomly
         self.reports_dir = (
             Path(reports_dir)
             if reports_dir
@@ -128,8 +137,17 @@ class OptimizationBenchmarkHarness:
 
     def _build_initial_workload(self) -> tuple[list[VirtualMachine], list[dict[str, float]]]:
         """Construct identical VM instances and step-by-step CPU load traces."""
-        unique_vms = self.telemetry_df["vm_id"].unique()[: self.vm_count]
-        selected_vms = sorted(list(unique_vms))
+        if self.sample_vms_randomly:
+            rng = np.random.RandomState(self.random_seed)
+            all_vms = sorted(list(self.telemetry_df["vm_id"].unique()))
+            if self.vm_count < len(all_vms):
+                chosen = rng.choice(all_vms, size=self.vm_count, replace=False)
+                selected_vms = sorted(list(chosen))
+            else:
+                selected_vms = all_vms
+        else:
+            unique_vms = self.telemetry_df["vm_id"].unique()[: self.vm_count]
+            selected_vms = sorted(list(unique_vms))
 
         vm_instances: list[VirtualMachine] = []
         for idx, v_id in enumerate(selected_vms):
@@ -157,6 +175,21 @@ class OptimizationBenchmarkHarness:
             for _, row in sub.iterrows():
                 # Normalized CPU utilization in [0.0, 1.0]
                 u_norm = min(1.0, max(0.01, float(row["avg_cpu"]) / 100.0))
+
+                # Apply deterministic workload regime transformations
+                if self.workload_regime == "low":
+                    u_norm = max(0.01, u_norm * 0.50)
+                elif self.workload_regime == "high":
+                    u_norm = min(1.0, u_norm * 1.80)
+                elif self.workload_regime == "bursty":
+                    v_hash = abs(hash(str(row["vm_id"]))) % 3
+                    if (s % 6 == 0) and (v_hash == 0):
+                        u_norm = min(1.0, u_norm * 2.5)
+                elif self.workload_regime == "volatile":
+                    v_hash = abs(hash(str(row["vm_id"]))) % 5
+                    volatility = 1.0 + 0.55 * np.sin(s * 1.3 + v_hash)
+                    u_norm = min(1.0, max(0.01, u_norm * volatility))
+
                 load_dict[row["vm_id"]] = u_norm
 
             # Guard against missing VMs in step by using last known or 0.15
@@ -179,9 +212,33 @@ class OptimizationBenchmarkHarness:
 
                 for i, row in sub.reset_index(drop=True).iterrows():
                     v_id = row["vm_id"]
-                    p50_dict[v_id] = min(1.0, max(0.01, float(q_preds["p50"][i]) / 100.0))
-                    p90_dict[v_id] = min(1.0, max(0.01, float(q_preds["p90"][i]) / 100.0))
-                    p10_dict[v_id] = min(1.0, max(0.01, float(q_preds["p10"][i]) / 100.0))
+                    raw_p50 = float(q_preds["p50"][i]) / 100.0
+                    raw_p90 = float(q_preds["p90"][i]) / 100.0
+                    raw_p10 = float(q_preds["p10"][i]) / 100.0
+
+                    if self.workload_regime == "low":
+                        raw_p50 *= 0.50
+                        raw_p90 *= 0.50
+                        raw_p10 *= 0.50
+                    elif self.workload_regime == "high":
+                        raw_p50 = min(1.0, raw_p50 * 1.80)
+                        raw_p90 = min(1.0, raw_p90 * 1.80)
+                        raw_p10 = min(1.0, raw_p10 * 1.80)
+                    elif self.workload_regime == "bursty":
+                        v_hash = abs(hash(str(v_id))) % 3
+                        if (s % 6 == 0) and (v_hash == 0):
+                            raw_p50 = min(1.0, raw_p50 * 2.5)
+                            raw_p90 = min(1.0, raw_p90 * 2.5)
+                    elif self.workload_regime == "volatile":
+                        v_hash = abs(hash(str(v_id))) % 5
+                        volatility = 1.0 + 0.55 * np.sin(s * 1.3 + v_hash)
+                        raw_p50 = min(1.0, max(0.01, raw_p50 * volatility))
+                        raw_p90 = min(1.0, max(0.01, raw_p90 * volatility))
+                        raw_p10 = min(1.0, max(0.01, raw_p10 * volatility))
+
+                    p50_dict[v_id] = min(1.0, max(0.01, raw_p50))
+                    p90_dict[v_id] = min(1.0, max(0.01, raw_p90))
+                    p10_dict[v_id] = min(1.0, max(0.01, raw_p10))
 
             # Fallback for any VMs missing in sub
             for v_id in selected_vms:
@@ -251,7 +308,7 @@ class OptimizationBenchmarkHarness:
                 PredictiveEnergyAwareOptimizer(
                     forecaster=self.forecaster,
                     evaluator=self.evaluator,
-                    sla_target_headroom=0.85,
+                    sla_target_headroom=self.sla_target_headroom,
                     migration_penalty_factor=1.25,
                 ),
             ]
@@ -384,15 +441,16 @@ class OptimizationBenchmarkHarness:
                 metrics.scalarized_fitness,
             )
 
-        # Export machine-readable summary JSON
-        clean_json_path = self.reports_dir / "optimization_comparison_summary.json"
-        clean_results = {
-            "metadata": results["metadata"],
-            "algorithms": results["algorithms"],
-            "step_timeseries": results["step_timeseries"],
-        }
-        with open(clean_json_path, "w", encoding="utf-8") as f:
-            json.dump(clean_results, f, indent=2)
-        logger.info("Saved optimization comparison summary to %s", clean_json_path)
+        # Export machine-readable summary JSON if enabled
+        if self.save_summary:
+            clean_json_path = self.reports_dir / "optimization_comparison_summary.json"
+            clean_results = {
+                "metadata": results["metadata"],
+                "algorithms": results["algorithms"],
+                "step_timeseries": results["step_timeseries"],
+            }
+            with open(clean_json_path, "w", encoding="utf-8") as f:
+                json.dump(clean_results, f, indent=2)
+            logger.info("Saved optimization comparison summary to %s", clean_json_path)
 
         return results

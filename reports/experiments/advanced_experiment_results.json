@@ -1,0 +1,2118 @@
+{
+  "metadata": {
+    "execution_date": "2026-11-10",
+    "phase": "Phase 1 - Module 8",
+    "hardware_model": "Dell Inc. PowerEdge R640",
+    "reference_traces": "Azure 2019 VM CPU Readings & SPECpower_ssj2008",
+    "total_execution_seconds": 12.06
+  },
+  "workload_regimes": {
+    "low": {
+      "StaticAllocation": {
+        "algorithm_name": "StaticAllocation",
+        "total_energy_kwh": 4.2681,
+        "energy_reduction_pct": 0.0,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 20.0,
+        "active_hosts_peak": 20,
+        "mean_cpu_utilization": 0.0445,
+        "peak_cpu_utilization": 0.054,
+        "migration_count": 0,
+        "transition_count": 0,
+        "mean_execution_time_ms": 0.0001,
+        "total_execution_time_ms": 0.0,
+        "scalarized_fitness": 0.270724,
+        "metadata": {
+          "wall_clock_time_sec": 0.0,
+          "transition_energy_kwh": 0.0,
+          "migration_energy_kwh": 0.0
+        }
+      },
+      "First Fit Decreasing (FFD)": {
+        "algorithm_name": "First Fit Decreasing (FFD)",
+        "total_energy_kwh": 3.5689,
+        "energy_reduction_pct": 16.38,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 14.97,
+        "active_hosts_peak": 15,
+        "mean_cpu_utilization": 0.0551,
+        "peak_cpu_utilization": 0.0684,
+        "migration_count": 132,
+        "transition_count": 7,
+        "mean_execution_time_ms": 0.1297,
+        "total_execution_time_ms": 3.89,
+        "scalarized_fitness": 0.511756,
+        "metadata": {
+          "wall_clock_time_sec": 0.01,
+          "transition_energy_kwh": 0.0083,
+          "migration_energy_kwh": 0.066
+        }
+      },
+      "Best Fit Decreasing (BFD)": {
+        "algorithm_name": "Best Fit Decreasing (BFD)",
+        "total_energy_kwh": 3.5689,
+        "energy_reduction_pct": 16.38,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 14.97,
+        "active_hosts_peak": 15,
+        "mean_cpu_utilization": 0.0551,
+        "peak_cpu_utilization": 0.0684,
+        "migration_count": 132,
+        "transition_count": 7,
+        "mean_execution_time_ms": 0.2705,
+        "total_execution_time_ms": 8.11,
+        "scalarized_fitness": 0.511756,
+        "metadata": {
+          "wall_clock_time_sec": 0.02,
+          "transition_energy_kwh": 0.0083,
+          "migration_energy_kwh": 0.066
+        }
+      },
+      "Threshold-Based Consolidation": {
+        "algorithm_name": "Threshold-Based Consolidation",
+        "total_energy_kwh": 0.6102,
+        "energy_reduction_pct": 85.7,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 0.67,
+        "active_hosts_peak": 20,
+        "mean_cpu_utilization": 0.0016,
+        "peak_cpu_utilization": 0.0473,
+        "migration_count": 11,
+        "transition_count": 20,
+        "mean_execution_time_ms": 0.0132,
+        "total_execution_time_ms": 0.39,
+        "scalarized_fitness": 0.146408,
+        "metadata": {
+          "wall_clock_time_sec": 0.0,
+          "transition_energy_kwh": 0.0015,
+          "migration_energy_kwh": 0.0055
+        }
+      },
+      "Predictive Energy-Aware (Proposed)": {
+        "algorithm_name": "Predictive Energy-Aware (Proposed)",
+        "total_energy_kwh": 0.485,
+        "energy_reduction_pct": 88.64,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 0.0,
+        "active_hosts_peak": 0,
+        "mean_cpu_utilization": 0.0,
+        "peak_cpu_utilization": 0.0,
+        "migration_count": 17,
+        "transition_count": 20,
+        "mean_execution_time_ms": 0.1075,
+        "total_execution_time_ms": 3.22,
+        "scalarized_fitness": 0.1534,
+        "metadata": {
+          "wall_clock_time_sec": 0.01,
+          "transition_energy_kwh": 0.0015,
+          "migration_energy_kwh": 0.0085
+        }
+      }
+    },
+    "nominal": {
+      "StaticAllocation": {
+        "algorithm_name": "StaticAllocation",
+        "total_energy_kwh": 5.3746,
+        "energy_reduction_pct": 0.0,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 20.0,
+        "active_hosts_peak": 20,
+        "mean_cpu_utilization": 0.0861,
+        "peak_cpu_utilization": 0.1046,
+        "migration_count": 0,
+        "transition_count": 0,
+        "mean_execution_time_ms": 0.0001,
+        "total_execution_time_ms": 0.0,
+        "scalarized_fitness": 0.314984,
+        "metadata": {
+          "wall_clock_time_sec": 0.0,
+          "transition_energy_kwh": 0.0,
+          "migration_energy_kwh": 0.0
+        }
+      },
+      "First Fit Decreasing (FFD)": {
+        "algorithm_name": "First Fit Decreasing (FFD)",
+        "total_energy_kwh": 4.4267,
+        "energy_reduction_pct": 17.64,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 14.97,
+        "active_hosts_peak": 15,
+        "mean_cpu_utilization": 0.1109,
+        "peak_cpu_utilization": 0.1353,
+        "migration_count": 97,
+        "transition_count": 7,
+        "mean_execution_time_ms": 0.1401,
+        "total_execution_time_ms": 4.2,
+        "scalarized_fitness": 0.476068,
+        "metadata": {
+          "wall_clock_time_sec": 0.01,
+          "transition_energy_kwh": 0.0083,
+          "migration_energy_kwh": 0.0485
+        }
+      },
+      "Best Fit Decreasing (BFD)": {
+        "algorithm_name": "Best Fit Decreasing (BFD)",
+        "total_energy_kwh": 4.4267,
+        "energy_reduction_pct": 17.64,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 14.97,
+        "active_hosts_peak": 15,
+        "mean_cpu_utilization": 0.1109,
+        "peak_cpu_utilization": 0.1353,
+        "migration_count": 97,
+        "transition_count": 7,
+        "mean_execution_time_ms": 0.291,
+        "total_execution_time_ms": 8.73,
+        "scalarized_fitness": 0.476068,
+        "metadata": {
+          "wall_clock_time_sec": 0.02,
+          "transition_energy_kwh": 0.0083,
+          "migration_energy_kwh": 0.0485
+        }
+      },
+      "Threshold-Based Consolidation": {
+        "algorithm_name": "Threshold-Based Consolidation",
+        "total_energy_kwh": 1.1009,
+        "energy_reduction_pct": 79.52,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 2.6,
+        "active_hosts_peak": 20,
+        "mean_cpu_utilization": 0.0836,
+        "peak_cpu_utilization": 0.2661,
+        "migration_count": 11,
+        "transition_count": 18,
+        "mean_execution_time_ms": 0.0191,
+        "total_execution_time_ms": 0.57,
+        "scalarized_fitness": 0.166036,
+        "metadata": {
+          "wall_clock_time_sec": 0.0,
+          "transition_energy_kwh": 0.0014,
+          "migration_energy_kwh": 0.0055
+        }
+      },
+      "Predictive Energy-Aware (Proposed)": {
+        "algorithm_name": "Predictive Energy-Aware (Proposed)",
+        "total_energy_kwh": 2.686,
+        "energy_reduction_pct": 50.02,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 7.0,
+        "active_hosts_peak": 7,
+        "mean_cpu_utilization": 0.1392,
+        "peak_cpu_utilization": 0.1623,
+        "migration_count": 21,
+        "transition_count": 13,
+        "mean_execution_time_ms": 0.0867,
+        "total_execution_time_ms": 2.6,
+        "scalarized_fitness": 0.24944,
+        "metadata": {
+          "wall_clock_time_sec": 0.01,
+          "transition_energy_kwh": 0.001,
+          "migration_energy_kwh": 0.0105
+        }
+      }
+    },
+    "high": {
+      "StaticAllocation": {
+        "algorithm_name": "StaticAllocation",
+        "total_energy_kwh": 6.4809,
+        "energy_reduction_pct": 0.0,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 20.0,
+        "active_hosts_peak": 20,
+        "mean_cpu_utilization": 0.1476,
+        "peak_cpu_utilization": 0.1677,
+        "migration_count": 0,
+        "transition_count": 0,
+        "mean_execution_time_ms": 0.0001,
+        "total_execution_time_ms": 0.0,
+        "scalarized_fitness": 0.359236,
+        "metadata": {
+          "wall_clock_time_sec": 0.0,
+          "transition_energy_kwh": 0.0,
+          "migration_energy_kwh": 0.0
+        }
+      },
+      "First Fit Decreasing (FFD)": {
+        "algorithm_name": "First Fit Decreasing (FFD)",
+        "total_energy_kwh": 5.4355,
+        "energy_reduction_pct": 16.13,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 14.97,
+        "active_hosts_peak": 15,
+        "mean_cpu_utilization": 0.1843,
+        "peak_cpu_utilization": 0.2022,
+        "migration_count": 176,
+        "transition_count": 7,
+        "mean_execution_time_ms": 0.1496,
+        "total_execution_time_ms": 4.49,
+        "scalarized_fitness": 0.67442,
+        "metadata": {
+          "wall_clock_time_sec": 0.01,
+          "transition_energy_kwh": 0.0083,
+          "migration_energy_kwh": 0.088
+        }
+      },
+      "Best Fit Decreasing (BFD)": {
+        "algorithm_name": "Best Fit Decreasing (BFD)",
+        "total_energy_kwh": 5.4355,
+        "energy_reduction_pct": 16.13,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 14.97,
+        "active_hosts_peak": 15,
+        "mean_cpu_utilization": 0.1843,
+        "peak_cpu_utilization": 0.2022,
+        "migration_count": 176,
+        "transition_count": 7,
+        "mean_execution_time_ms": 0.2925,
+        "total_execution_time_ms": 8.78,
+        "scalarized_fitness": 0.67442,
+        "metadata": {
+          "wall_clock_time_sec": 0.02,
+          "transition_energy_kwh": 0.0083,
+          "migration_energy_kwh": 0.088
+        }
+      },
+      "Threshold-Based Consolidation": {
+        "algorithm_name": "Threshold-Based Consolidation",
+        "total_energy_kwh": 2.8904,
+        "energy_reduction_pct": 55.4,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 6.57,
+        "active_hosts_peak": 20,
+        "mean_cpu_utilization": 0.2465,
+        "peak_cpu_utilization": 0.3051,
+        "migration_count": 13,
+        "transition_count": 14,
+        "mean_execution_time_ms": 0.0303,
+        "total_execution_time_ms": 0.91,
+        "scalarized_fitness": 0.241616,
+        "metadata": {
+          "wall_clock_time_sec": 0.0,
+          "transition_energy_kwh": 0.0011,
+          "migration_energy_kwh": 0.0065
+        }
+      },
+      "Predictive Energy-Aware (Proposed)": {
+        "algorithm_name": "Predictive Energy-Aware (Proposed)",
+        "total_energy_kwh": 6.0172,
+        "energy_reduction_pct": 7.15,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 16.3,
+        "active_hosts_peak": 19,
+        "mean_cpu_utilization": 0.1712,
+        "peak_cpu_utilization": 0.2079,
+        "migration_count": 46,
+        "transition_count": 61,
+        "mean_execution_time_ms": 0.1583,
+        "total_execution_time_ms": 4.75,
+        "scalarized_fitness": 0.717688,
+        "metadata": {
+          "wall_clock_time_sec": 0.01,
+          "transition_energy_kwh": 0.2291,
+          "migration_energy_kwh": 0.023
+        }
+      }
+    },
+    "bursty": {
+      "StaticAllocation": {
+        "algorithm_name": "StaticAllocation",
+        "total_energy_kwh": 5.5034,
+        "energy_reduction_pct": 0.0,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 20.0,
+        "active_hosts_peak": 20,
+        "mean_cpu_utilization": 0.0937,
+        "peak_cpu_utilization": 0.1385,
+        "migration_count": 0,
+        "transition_count": 0,
+        "mean_execution_time_ms": 0.0001,
+        "total_execution_time_ms": 0.0,
+        "scalarized_fitness": 0.320136,
+        "metadata": {
+          "wall_clock_time_sec": 0.0,
+          "transition_energy_kwh": 0.0,
+          "migration_energy_kwh": 0.0
+        }
+      },
+      "First Fit Decreasing (FFD)": {
+        "algorithm_name": "First Fit Decreasing (FFD)",
+        "total_energy_kwh": 4.5887,
+        "energy_reduction_pct": 16.62,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 14.97,
+        "active_hosts_peak": 15,
+        "mean_cpu_utilization": 0.12,
+        "peak_cpu_utilization": 0.1805,
+        "migration_count": 183,
+        "transition_count": 7,
+        "mean_execution_time_ms": 0.1259,
+        "total_execution_time_ms": 3.78,
+        "scalarized_fitness": 0.654548,
+        "metadata": {
+          "wall_clock_time_sec": 0.01,
+          "transition_energy_kwh": 0.0083,
+          "migration_energy_kwh": 0.0915
+        }
+      },
+      "Best Fit Decreasing (BFD)": {
+        "algorithm_name": "Best Fit Decreasing (BFD)",
+        "total_energy_kwh": 4.5887,
+        "energy_reduction_pct": 16.62,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 14.97,
+        "active_hosts_peak": 15,
+        "mean_cpu_utilization": 0.12,
+        "peak_cpu_utilization": 0.1805,
+        "migration_count": 183,
+        "transition_count": 7,
+        "mean_execution_time_ms": 0.4396,
+        "total_execution_time_ms": 13.19,
+        "scalarized_fitness": 0.654548,
+        "metadata": {
+          "wall_clock_time_sec": 0.02,
+          "transition_energy_kwh": 0.0083,
+          "migration_energy_kwh": 0.0915
+        }
+      },
+      "Threshold-Based Consolidation": {
+        "algorithm_name": "Threshold-Based Consolidation",
+        "total_energy_kwh": 1.3244,
+        "energy_reduction_pct": 75.93,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 2.83,
+        "active_hosts_peak": 20,
+        "mean_cpu_utilization": 0.1453,
+        "peak_cpu_utilization": 0.2384,
+        "migration_count": 14,
+        "transition_count": 18,
+        "mean_execution_time_ms": 0.0185,
+        "total_execution_time_ms": 0.56,
+        "scalarized_fitness": 0.180976,
+        "metadata": {
+          "wall_clock_time_sec": 0.0,
+          "transition_energy_kwh": 0.0014,
+          "migration_energy_kwh": 0.007
+        }
+      },
+      "Predictive Energy-Aware (Proposed)": {
+        "algorithm_name": "Predictive Energy-Aware (Proposed)",
+        "total_energy_kwh": 3.1235,
+        "energy_reduction_pct": 43.24,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 8.33,
+        "active_hosts_peak": 13,
+        "mean_cpu_utilization": 0.1469,
+        "peak_cpu_utilization": 0.2316,
+        "migration_count": 30,
+        "transition_count": 23,
+        "mean_execution_time_ms": 0.1096,
+        "total_execution_time_ms": 3.29,
+        "scalarized_fitness": 0.33994,
+        "metadata": {
+          "wall_clock_time_sec": 0.01,
+          "transition_energy_kwh": 0.0405,
+          "migration_energy_kwh": 0.015
+        }
+      }
+    },
+    "volatile": {
+      "StaticAllocation": {
+        "algorithm_name": "StaticAllocation",
+        "total_energy_kwh": 5.312,
+        "energy_reduction_pct": 0.0,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 20.0,
+        "active_hosts_peak": 20,
+        "mean_cpu_utilization": 0.0864,
+        "peak_cpu_utilization": 0.1147,
+        "migration_count": 0,
+        "transition_count": 0,
+        "mean_execution_time_ms": 0.0001,
+        "total_execution_time_ms": 0.0,
+        "scalarized_fitness": 0.31248,
+        "metadata": {
+          "wall_clock_time_sec": 0.0,
+          "transition_energy_kwh": 0.0,
+          "migration_energy_kwh": 0.0
+        }
+      },
+      "First Fit Decreasing (FFD)": {
+        "algorithm_name": "First Fit Decreasing (FFD)",
+        "total_energy_kwh": 4.4428,
+        "energy_reduction_pct": 16.36,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 14.97,
+        "active_hosts_peak": 15,
+        "mean_cpu_utilization": 0.1092,
+        "peak_cpu_utilization": 0.1411,
+        "migration_count": 151,
+        "transition_count": 7,
+        "mean_execution_time_ms": 0.1429,
+        "total_execution_time_ms": 4.29,
+        "scalarized_fitness": 0.584712,
+        "metadata": {
+          "wall_clock_time_sec": 0.01,
+          "transition_energy_kwh": 0.0083,
+          "migration_energy_kwh": 0.0755
+        }
+      },
+      "Best Fit Decreasing (BFD)": {
+        "algorithm_name": "Best Fit Decreasing (BFD)",
+        "total_energy_kwh": 4.4428,
+        "energy_reduction_pct": 16.36,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 14.97,
+        "active_hosts_peak": 15,
+        "mean_cpu_utilization": 0.1092,
+        "peak_cpu_utilization": 0.1411,
+        "migration_count": 151,
+        "transition_count": 7,
+        "mean_execution_time_ms": 0.2907,
+        "total_execution_time_ms": 8.72,
+        "scalarized_fitness": 0.584712,
+        "metadata": {
+          "wall_clock_time_sec": 0.02,
+          "transition_energy_kwh": 0.0083,
+          "migration_energy_kwh": 0.0755
+        }
+      },
+      "Threshold-Based Consolidation": {
+        "algorithm_name": "Threshold-Based Consolidation",
+        "total_energy_kwh": 1.5033,
+        "energy_reduction_pct": 71.7,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 3.63,
+        "active_hosts_peak": 20,
+        "mean_cpu_utilization": 0.1212,
+        "peak_cpu_utilization": 0.2665,
+        "migration_count": 12,
+        "transition_count": 17,
+        "mean_execution_time_ms": 0.0289,
+        "total_execution_time_ms": 0.87,
+        "scalarized_fitness": 0.184132,
+        "metadata": {
+          "wall_clock_time_sec": 0.0,
+          "transition_energy_kwh": 0.0013,
+          "migration_energy_kwh": 0.006
+        }
+      },
+      "Predictive Energy-Aware (Proposed)": {
+        "algorithm_name": "Predictive Energy-Aware (Proposed)",
+        "total_energy_kwh": 2.3162,
+        "energy_reduction_pct": 56.4,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 6.17,
+        "active_hosts_peak": 10,
+        "mean_cpu_utilization": 0.1301,
+        "peak_cpu_utilization": 0.2277,
+        "migration_count": 27,
+        "transition_count": 14,
+        "mean_execution_time_ms": 0.1415,
+        "total_execution_time_ms": 4.24,
+        "scalarized_fitness": 0.246648,
+        "metadata": {
+          "wall_clock_time_sec": 0.01,
+          "transition_energy_kwh": 0.0011,
+          "migration_energy_kwh": 0.0135
+        }
+      }
+    }
+  },
+  "forecasting_robustness": {
+    "h1": {
+      "Persistence": {
+        "mae": 2.5106,
+        "rmse": 6.9674,
+        "r2": 0.841,
+        "smape": 22.27,
+        "smoothed_mape": 30.31
+      },
+      "LinearRegression": {
+        "mae": 2.4666,
+        "rmse": 6.3434,
+        "r2": 0.8682,
+        "smape": 24.95,
+        "smoothed_mape": 34.12
+      },
+      "XGBoost": {
+        "mae": 2.2522,
+        "rmse": 5.9564,
+        "r2": 0.8838,
+        "smape": 23.01,
+        "smoothed_mape": 39.31
+      },
+      "QuantileXGBoost": {
+        "pinball_loss_p10": 0.4778,
+        "pinball_loss_p50": 1.2151,
+        "pinball_loss_p90": 1.0599,
+        "mean_pinball_loss": 0.9176,
+        "picp_coverage_pct": 89.52,
+        "mpiw_width": 10.925
+      }
+    },
+    "h3": {
+      "Persistence": {
+        "mae": 3.293,
+        "rmse": 10.3123,
+        "r2": 0.6685,
+        "smape": 24.67,
+        "smoothed_mape": 45.59
+      },
+      "LinearRegression": {
+        "mae": 3.0776,
+        "rmse": 9.0999,
+        "r2": 0.7419,
+        "smape": 24.17,
+        "smoothed_mape": 40.26
+      },
+      "XGBoost": {
+        "mae": 2.9682,
+        "rmse": 8.7706,
+        "r2": 0.7602,
+        "smape": 25.43,
+        "smoothed_mape": 62.3
+      },
+      "QuantileXGBoost": {
+        "pinball_loss_p10": 0.65,
+        "pinball_loss_p50": 1.6376,
+        "pinball_loss_p90": 1.4205,
+        "mean_pinball_loss": 1.236,
+        "picp_coverage_pct": 85.77,
+        "mpiw_width": 11.7442
+      }
+    },
+    "h6": {
+      "Persistence": {
+        "mae": 3.6051,
+        "rmse": 10.7036,
+        "r2": 0.6522,
+        "smape": 25.86,
+        "smoothed_mape": 39.98
+      },
+      "LinearRegression": {
+        "mae": 3.5447,
+        "rmse": 10.3019,
+        "r2": 0.6778,
+        "smape": 30.63,
+        "smoothed_mape": 40.21
+      },
+      "XGBoost": {
+        "mae": 3.2069,
+        "rmse": 9.5658,
+        "r2": 0.7222,
+        "smape": 26.4,
+        "smoothed_mape": 73.73
+      },
+      "QuantileXGBoost": {
+        "pinball_loss_p10": 0.6936,
+        "pinball_loss_p50": 1.8672,
+        "pinball_loss_p90": 1.6008,
+        "mean_pinball_loss": 1.3872,
+        "picp_coverage_pct": 86.89,
+        "mpiw_width": 11.6124
+      }
+    }
+  },
+  "cluster_scaling": {
+    "Small (10 Hosts, 25 VMs)": {
+      "StaticAllocation": {
+        "algorithm_name": "StaticAllocation",
+        "total_energy_kwh": 3.0211,
+        "energy_reduction_pct": 0.0,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 10.0,
+        "active_hosts_peak": 10,
+        "mean_cpu_utilization": 0.1203,
+        "peak_cpu_utilization": 0.159,
+        "migration_count": 0,
+        "transition_count": 0,
+        "mean_execution_time_ms": 0.0001,
+        "total_execution_time_ms": 0.0,
+        "scalarized_fitness": 0.220844,
+        "metadata": {
+          "wall_clock_time_sec": 0.0,
+          "transition_energy_kwh": 0.0,
+          "migration_energy_kwh": 0.0
+        }
+      },
+      "First Fit Decreasing (FFD)": {
+        "algorithm_name": "First Fit Decreasing (FFD)",
+        "total_energy_kwh": 2.6094,
+        "energy_reduction_pct": 13.63,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 7.73,
+        "active_hosts_peak": 8,
+        "mean_cpu_utilization": 0.1502,
+        "peak_cpu_utilization": 0.1861,
+        "migration_count": 59,
+        "transition_count": 14,
+        "mean_execution_time_ms": 0.0459,
+        "total_execution_time_ms": 1.38,
+        "scalarized_fitness": 0.362376,
+        "metadata": {
+          "wall_clock_time_sec": 0.0,
+          "transition_energy_kwh": 0.0475,
+          "migration_energy_kwh": 0.0295
+        }
+      },
+      "Best Fit Decreasing (BFD)": {
+        "algorithm_name": "Best Fit Decreasing (BFD)",
+        "total_energy_kwh": 2.6094,
+        "energy_reduction_pct": 13.63,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 7.73,
+        "active_hosts_peak": 8,
+        "mean_cpu_utilization": 0.1502,
+        "peak_cpu_utilization": 0.1861,
+        "migration_count": 59,
+        "transition_count": 14,
+        "mean_execution_time_ms": 0.0854,
+        "total_execution_time_ms": 2.56,
+        "scalarized_fitness": 0.362376,
+        "metadata": {
+          "wall_clock_time_sec": 0.01,
+          "transition_energy_kwh": 0.0475,
+          "migration_energy_kwh": 0.0295
+        }
+      },
+      "Threshold-Based Consolidation": {
+        "algorithm_name": "Threshold-Based Consolidation",
+        "total_energy_kwh": 1.4221,
+        "energy_reduction_pct": 52.93,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 3.3,
+        "active_hosts_peak": 10,
+        "mean_cpu_utilization": 0.2216,
+        "peak_cpu_utilization": 0.3008,
+        "migration_count": 10,
+        "transition_count": 7,
+        "mean_execution_time_ms": 0.0159,
+        "total_execution_time_ms": 0.48,
+        "scalarized_fitness": 0.141884,
+        "metadata": {
+          "wall_clock_time_sec": 0.0,
+          "transition_energy_kwh": 0.0005,
+          "migration_energy_kwh": 0.005
+        }
+      },
+      "Predictive Energy-Aware (Proposed)": {
+        "algorithm_name": "Predictive Energy-Aware (Proposed)",
+        "total_energy_kwh": 2.4681,
+        "energy_reduction_pct": 18.3,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 7.0,
+        "active_hosts_peak": 7,
+        "mean_cpu_utilization": 0.1507,
+        "peak_cpu_utilization": 0.1792,
+        "migration_count": 6,
+        "transition_count": 3,
+        "mean_execution_time_ms": 0.0436,
+        "total_execution_time_ms": 1.31,
+        "scalarized_fitness": 0.195724,
+        "metadata": {
+          "wall_clock_time_sec": 0.0,
+          "transition_energy_kwh": 0.0002,
+          "migration_energy_kwh": 0.003
+        }
+      }
+    },
+    "Nominal (20 Hosts, 50 VMs)": {
+      "StaticAllocation": {
+        "algorithm_name": "StaticAllocation",
+        "total_energy_kwh": 5.3746,
+        "energy_reduction_pct": 0.0,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 20.0,
+        "active_hosts_peak": 20,
+        "mean_cpu_utilization": 0.0861,
+        "peak_cpu_utilization": 0.1046,
+        "migration_count": 0,
+        "transition_count": 0,
+        "mean_execution_time_ms": 0.0001,
+        "total_execution_time_ms": 0.0,
+        "scalarized_fitness": 0.314984,
+        "metadata": {
+          "wall_clock_time_sec": 0.0,
+          "transition_energy_kwh": 0.0,
+          "migration_energy_kwh": 0.0
+        }
+      },
+      "First Fit Decreasing (FFD)": {
+        "algorithm_name": "First Fit Decreasing (FFD)",
+        "total_energy_kwh": 4.4267,
+        "energy_reduction_pct": 17.64,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 14.97,
+        "active_hosts_peak": 15,
+        "mean_cpu_utilization": 0.1109,
+        "peak_cpu_utilization": 0.1353,
+        "migration_count": 97,
+        "transition_count": 7,
+        "mean_execution_time_ms": 0.1414,
+        "total_execution_time_ms": 4.24,
+        "scalarized_fitness": 0.476068,
+        "metadata": {
+          "wall_clock_time_sec": 0.01,
+          "transition_energy_kwh": 0.0083,
+          "migration_energy_kwh": 0.0485
+        }
+      },
+      "Best Fit Decreasing (BFD)": {
+        "algorithm_name": "Best Fit Decreasing (BFD)",
+        "total_energy_kwh": 4.4267,
+        "energy_reduction_pct": 17.64,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 14.97,
+        "active_hosts_peak": 15,
+        "mean_cpu_utilization": 0.1109,
+        "peak_cpu_utilization": 0.1353,
+        "migration_count": 97,
+        "transition_count": 7,
+        "mean_execution_time_ms": 0.2867,
+        "total_execution_time_ms": 8.6,
+        "scalarized_fitness": 0.476068,
+        "metadata": {
+          "wall_clock_time_sec": 0.02,
+          "transition_energy_kwh": 0.0083,
+          "migration_energy_kwh": 0.0485
+        }
+      },
+      "Threshold-Based Consolidation": {
+        "algorithm_name": "Threshold-Based Consolidation",
+        "total_energy_kwh": 1.1009,
+        "energy_reduction_pct": 79.52,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 2.6,
+        "active_hosts_peak": 20,
+        "mean_cpu_utilization": 0.0836,
+        "peak_cpu_utilization": 0.2661,
+        "migration_count": 11,
+        "transition_count": 18,
+        "mean_execution_time_ms": 0.0185,
+        "total_execution_time_ms": 0.55,
+        "scalarized_fitness": 0.166036,
+        "metadata": {
+          "wall_clock_time_sec": 0.0,
+          "transition_energy_kwh": 0.0014,
+          "migration_energy_kwh": 0.0055
+        }
+      },
+      "Predictive Energy-Aware (Proposed)": {
+        "algorithm_name": "Predictive Energy-Aware (Proposed)",
+        "total_energy_kwh": 2.686,
+        "energy_reduction_pct": 50.02,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 7.0,
+        "active_hosts_peak": 7,
+        "mean_cpu_utilization": 0.1392,
+        "peak_cpu_utilization": 0.1623,
+        "migration_count": 21,
+        "transition_count": 13,
+        "mean_execution_time_ms": 0.0862,
+        "total_execution_time_ms": 2.58,
+        "scalarized_fitness": 0.24944,
+        "metadata": {
+          "wall_clock_time_sec": 0.01,
+          "transition_energy_kwh": 0.001,
+          "migration_energy_kwh": 0.0105
+        }
+      }
+    },
+    "Large (40 Hosts, 100 VMs)": {
+      "StaticAllocation": {
+        "algorithm_name": "StaticAllocation",
+        "total_energy_kwh": 10.5517,
+        "energy_reduction_pct": 0.0,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 40.0,
+        "active_hosts_peak": 40,
+        "mean_cpu_utilization": 0.0861,
+        "peak_cpu_utilization": 0.0966,
+        "migration_count": 0,
+        "transition_count": 0,
+        "mean_execution_time_ms": 0.0001,
+        "total_execution_time_ms": 0.0,
+        "scalarized_fitness": 0.522068,
+        "metadata": {
+          "wall_clock_time_sec": 0.01,
+          "transition_energy_kwh": 0.0,
+          "migration_energy_kwh": 0.0
+        }
+      },
+      "First Fit Decreasing (FFD)": {
+        "algorithm_name": "First Fit Decreasing (FFD)",
+        "total_energy_kwh": 8.9719,
+        "energy_reduction_pct": 14.97,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 29.87,
+        "active_hosts_peak": 31,
+        "mean_cpu_utilization": 0.1133,
+        "peak_cpu_utilization": 0.1244,
+        "migration_count": 242,
+        "transition_count": 20,
+        "mean_execution_time_ms": 0.3864,
+        "total_execution_time_ms": 11.59,
+        "scalarized_fitness": 1.015376,
+        "metadata": {
+          "wall_clock_time_sec": 0.03,
+          "transition_energy_kwh": 0.0402,
+          "migration_energy_kwh": 0.121
+        }
+      },
+      "Best Fit Decreasing (BFD)": {
+        "algorithm_name": "Best Fit Decreasing (BFD)",
+        "total_energy_kwh": 8.9719,
+        "energy_reduction_pct": 14.97,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 29.87,
+        "active_hosts_peak": 31,
+        "mean_cpu_utilization": 0.1133,
+        "peak_cpu_utilization": 0.1244,
+        "migration_count": 242,
+        "transition_count": 20,
+        "mean_execution_time_ms": 1.0834,
+        "total_execution_time_ms": 32.5,
+        "scalarized_fitness": 1.015376,
+        "metadata": {
+          "wall_clock_time_sec": 0.05,
+          "transition_energy_kwh": 0.0402,
+          "migration_energy_kwh": 0.121
+        }
+      },
+      "Threshold-Based Consolidation": {
+        "algorithm_name": "Threshold-Based Consolidation",
+        "total_energy_kwh": 2.3329,
+        "energy_reduction_pct": 77.89,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 4.3,
+        "active_hosts_peak": 40,
+        "mean_cpu_utilization": 0.2188,
+        "peak_cpu_utilization": 0.3096,
+        "migration_count": 24,
+        "transition_count": 37,
+        "mean_execution_time_ms": 0.0354,
+        "total_execution_time_ms": 1.06,
+        "scalarized_fitness": 0.336316,
+        "metadata": {
+          "wall_clock_time_sec": 0.0,
+          "transition_energy_kwh": 0.0028,
+          "migration_energy_kwh": 0.012
+        }
+      },
+      "Predictive Energy-Aware (Proposed)": {
+        "algorithm_name": "Predictive Energy-Aware (Proposed)",
+        "total_energy_kwh": 4.5641,
+        "energy_reduction_pct": 56.75,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 11.0,
+        "active_hosts_peak": 11,
+        "mean_cpu_utilization": 0.1617,
+        "peak_cpu_utilization": 0.1908,
+        "migration_count": 46,
+        "transition_count": 29,
+        "mean_execution_time_ms": 0.1489,
+        "total_execution_time_ms": 4.47,
+        "scalarized_fitness": 0.447064,
+        "metadata": {
+          "wall_clock_time_sec": 0.01,
+          "transition_energy_kwh": 0.0022,
+          "migration_energy_kwh": 0.023
+        }
+      }
+    }
+  },
+  "weight_sensitivity": {
+    "Balanced (Nominal)": {
+      "StaticAllocation": {
+        "algorithm_name": "StaticAllocation",
+        "total_energy_kwh": 5.3746,
+        "energy_reduction_pct": 0.0,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 20.0,
+        "active_hosts_peak": 20,
+        "mean_cpu_utilization": 0.0861,
+        "peak_cpu_utilization": 0.1046,
+        "migration_count": 0,
+        "transition_count": 0,
+        "mean_execution_time_ms": 0.0001,
+        "total_execution_time_ms": 0.0,
+        "scalarized_fitness": 0.314984,
+        "metadata": {
+          "wall_clock_time_sec": 0.0,
+          "transition_energy_kwh": 0.0,
+          "migration_energy_kwh": 0.0
+        }
+      },
+      "First Fit Decreasing (FFD)": {
+        "algorithm_name": "First Fit Decreasing (FFD)",
+        "total_energy_kwh": 4.4267,
+        "energy_reduction_pct": 17.64,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 14.97,
+        "active_hosts_peak": 15,
+        "mean_cpu_utilization": 0.1109,
+        "peak_cpu_utilization": 0.1353,
+        "migration_count": 97,
+        "transition_count": 7,
+        "mean_execution_time_ms": 0.1557,
+        "total_execution_time_ms": 4.67,
+        "scalarized_fitness": 0.476068,
+        "metadata": {
+          "wall_clock_time_sec": 0.01,
+          "transition_energy_kwh": 0.0083,
+          "migration_energy_kwh": 0.0485
+        }
+      },
+      "Best Fit Decreasing (BFD)": {
+        "algorithm_name": "Best Fit Decreasing (BFD)",
+        "total_energy_kwh": 4.4267,
+        "energy_reduction_pct": 17.64,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 14.97,
+        "active_hosts_peak": 15,
+        "mean_cpu_utilization": 0.1109,
+        "peak_cpu_utilization": 0.1353,
+        "migration_count": 97,
+        "transition_count": 7,
+        "mean_execution_time_ms": 0.3034,
+        "total_execution_time_ms": 9.1,
+        "scalarized_fitness": 0.476068,
+        "metadata": {
+          "wall_clock_time_sec": 0.02,
+          "transition_energy_kwh": 0.0083,
+          "migration_energy_kwh": 0.0485
+        }
+      },
+      "Threshold-Based Consolidation": {
+        "algorithm_name": "Threshold-Based Consolidation",
+        "total_energy_kwh": 1.1009,
+        "energy_reduction_pct": 79.52,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 2.6,
+        "active_hosts_peak": 20,
+        "mean_cpu_utilization": 0.0836,
+        "peak_cpu_utilization": 0.2661,
+        "migration_count": 11,
+        "transition_count": 18,
+        "mean_execution_time_ms": 0.0203,
+        "total_execution_time_ms": 0.61,
+        "scalarized_fitness": 0.166036,
+        "metadata": {
+          "wall_clock_time_sec": 0.0,
+          "transition_energy_kwh": 0.0014,
+          "migration_energy_kwh": 0.0055
+        }
+      },
+      "Predictive Energy-Aware (Proposed)": {
+        "algorithm_name": "Predictive Energy-Aware (Proposed)",
+        "total_energy_kwh": 2.686,
+        "energy_reduction_pct": 50.02,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 7.0,
+        "active_hosts_peak": 7,
+        "mean_cpu_utilization": 0.1392,
+        "peak_cpu_utilization": 0.1623,
+        "migration_count": 21,
+        "transition_count": 13,
+        "mean_execution_time_ms": 0.0875,
+        "total_execution_time_ms": 2.63,
+        "scalarized_fitness": 0.24944,
+        "metadata": {
+          "wall_clock_time_sec": 0.01,
+          "transition_energy_kwh": 0.001,
+          "migration_energy_kwh": 0.0105
+        }
+      }
+    },
+    "Energy-Prioritized": {
+      "StaticAllocation": {
+        "algorithm_name": "StaticAllocation",
+        "total_energy_kwh": 5.3746,
+        "energy_reduction_pct": 0.0,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 20.0,
+        "active_hosts_peak": 20,
+        "mean_cpu_utilization": 0.0861,
+        "peak_cpu_utilization": 0.1046,
+        "migration_count": 0,
+        "transition_count": 0,
+        "mean_execution_time_ms": 0.0001,
+        "total_execution_time_ms": 0.0,
+        "scalarized_fitness": 0.426222,
+        "metadata": {
+          "wall_clock_time_sec": 0.0,
+          "transition_energy_kwh": 0.0,
+          "migration_energy_kwh": 0.0
+        }
+      },
+      "First Fit Decreasing (FFD)": {
+        "algorithm_name": "First Fit Decreasing (FFD)",
+        "total_energy_kwh": 4.4267,
+        "energy_reduction_pct": 17.64,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 14.97,
+        "active_hosts_peak": 15,
+        "mean_cpu_utilization": 0.1109,
+        "peak_cpu_utilization": 0.1353,
+        "migration_count": 97,
+        "transition_count": 7,
+        "mean_execution_time_ms": 0.1435,
+        "total_execution_time_ms": 4.3,
+        "scalarized_fitness": 0.556369,
+        "metadata": {
+          "wall_clock_time_sec": 0.01,
+          "transition_energy_kwh": 0.0083,
+          "migration_energy_kwh": 0.0485
+        }
+      },
+      "Best Fit Decreasing (BFD)": {
+        "algorithm_name": "Best Fit Decreasing (BFD)",
+        "total_energy_kwh": 4.4267,
+        "energy_reduction_pct": 17.64,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 14.97,
+        "active_hosts_peak": 15,
+        "mean_cpu_utilization": 0.1109,
+        "peak_cpu_utilization": 0.1353,
+        "migration_count": 97,
+        "transition_count": 7,
+        "mean_execution_time_ms": 0.2924,
+        "total_execution_time_ms": 8.77,
+        "scalarized_fitness": 0.556369,
+        "metadata": {
+          "wall_clock_time_sec": 0.02,
+          "transition_energy_kwh": 0.0083,
+          "migration_energy_kwh": 0.0485
+        }
+      },
+      "Threshold-Based Consolidation": {
+        "algorithm_name": "Threshold-Based Consolidation",
+        "total_energy_kwh": 1.1009,
+        "energy_reduction_pct": 79.52,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 2.6,
+        "active_hosts_peak": 20,
+        "mean_cpu_utilization": 0.0836,
+        "peak_cpu_utilization": 0.2661,
+        "migration_count": 11,
+        "transition_count": 18,
+        "mean_execution_time_ms": 0.017,
+        "total_execution_time_ms": 0.51,
+        "scalarized_fitness": 0.149063,
+        "metadata": {
+          "wall_clock_time_sec": 0.0,
+          "transition_energy_kwh": 0.0014,
+          "migration_energy_kwh": 0.0055
+        }
+      },
+      "Predictive Energy-Aware (Proposed)": {
+        "algorithm_name": "Predictive Energy-Aware (Proposed)",
+        "total_energy_kwh": 2.686,
+        "energy_reduction_pct": 50.02,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 7.0,
+        "active_hosts_peak": 7,
+        "mean_cpu_utilization": 0.1392,
+        "peak_cpu_utilization": 0.1623,
+        "migration_count": 21,
+        "transition_count": 13,
+        "mean_execution_time_ms": 0.0818,
+        "total_execution_time_ms": 2.45,
+        "scalarized_fitness": 0.28002,
+        "metadata": {
+          "wall_clock_time_sec": 0.01,
+          "transition_energy_kwh": 0.001,
+          "migration_energy_kwh": 0.0105
+        }
+      }
+    },
+    "SLA-Prioritized": {
+      "StaticAllocation": {
+        "algorithm_name": "StaticAllocation",
+        "total_energy_kwh": 5.3746,
+        "energy_reduction_pct": 0.0,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 20.0,
+        "active_hosts_peak": 20,
+        "mean_cpu_utilization": 0.0861,
+        "peak_cpu_utilization": 0.1046,
+        "migration_count": 0,
+        "transition_count": 0,
+        "mean_execution_time_ms": 0.0001,
+        "total_execution_time_ms": 0.0,
+        "scalarized_fitness": 0.157492,
+        "metadata": {
+          "wall_clock_time_sec": 0.0,
+          "transition_energy_kwh": 0.0,
+          "migration_energy_kwh": 0.0
+        }
+      },
+      "First Fit Decreasing (FFD)": {
+        "algorithm_name": "First Fit Decreasing (FFD)",
+        "total_energy_kwh": 4.4267,
+        "energy_reduction_pct": 17.64,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 14.97,
+        "active_hosts_peak": 15,
+        "mean_cpu_utilization": 0.1109,
+        "peak_cpu_utilization": 0.1353,
+        "migration_count": 97,
+        "transition_count": 7,
+        "mean_execution_time_ms": 0.146,
+        "total_execution_time_ms": 4.38,
+        "scalarized_fitness": 0.335034,
+        "metadata": {
+          "wall_clock_time_sec": 0.01,
+          "transition_energy_kwh": 0.0083,
+          "migration_energy_kwh": 0.0485
+        }
+      },
+      "Best Fit Decreasing (BFD)": {
+        "algorithm_name": "Best Fit Decreasing (BFD)",
+        "total_energy_kwh": 4.4267,
+        "energy_reduction_pct": 17.64,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 14.97,
+        "active_hosts_peak": 15,
+        "mean_cpu_utilization": 0.1109,
+        "peak_cpu_utilization": 0.1353,
+        "migration_count": 97,
+        "transition_count": 7,
+        "mean_execution_time_ms": 0.298,
+        "total_execution_time_ms": 8.94,
+        "scalarized_fitness": 0.335034,
+        "metadata": {
+          "wall_clock_time_sec": 0.02,
+          "transition_energy_kwh": 0.0083,
+          "migration_energy_kwh": 0.0485
+        }
+      },
+      "Threshold-Based Consolidation": {
+        "algorithm_name": "Threshold-Based Consolidation",
+        "total_energy_kwh": 1.1009,
+        "energy_reduction_pct": 79.52,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 2.6,
+        "active_hosts_peak": 20,
+        "mean_cpu_utilization": 0.0836,
+        "peak_cpu_utilization": 0.2661,
+        "migration_count": 11,
+        "transition_count": 18,
+        "mean_execution_time_ms": 0.02,
+        "total_execution_time_ms": 0.6,
+        "scalarized_fitness": 0.094018,
+        "metadata": {
+          "wall_clock_time_sec": 0.0,
+          "transition_energy_kwh": 0.0014,
+          "migration_energy_kwh": 0.0055
+        }
+      },
+      "Predictive Energy-Aware (Proposed)": {
+        "algorithm_name": "Predictive Energy-Aware (Proposed)",
+        "total_energy_kwh": 2.686,
+        "energy_reduction_pct": 50.02,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 7.0,
+        "active_hosts_peak": 7,
+        "mean_cpu_utilization": 0.1392,
+        "peak_cpu_utilization": 0.1623,
+        "migration_count": 21,
+        "transition_count": 13,
+        "mean_execution_time_ms": 0.089,
+        "total_execution_time_ms": 2.67,
+        "scalarized_fitness": 0.14572,
+        "metadata": {
+          "wall_clock_time_sec": 0.01,
+          "transition_energy_kwh": 0.001,
+          "migration_energy_kwh": 0.0105
+        }
+      }
+    },
+    "Stability-Prioritized": {
+      "StaticAllocation": {
+        "algorithm_name": "StaticAllocation",
+        "total_energy_kwh": 5.3746,
+        "energy_reduction_pct": 0.0,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 20.0,
+        "active_hosts_peak": 20,
+        "mean_cpu_utilization": 0.0861,
+        "peak_cpu_utilization": 0.1046,
+        "migration_count": 0,
+        "transition_count": 0,
+        "mean_execution_time_ms": 0.0001,
+        "total_execution_time_ms": 0.0,
+        "scalarized_fitness": 0.261238,
+        "metadata": {
+          "wall_clock_time_sec": 0.0,
+          "transition_energy_kwh": 0.0,
+          "migration_energy_kwh": 0.0
+        }
+      },
+      "First Fit Decreasing (FFD)": {
+        "algorithm_name": "First Fit Decreasing (FFD)",
+        "total_energy_kwh": 4.4267,
+        "energy_reduction_pct": 17.64,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 14.97,
+        "active_hosts_peak": 15,
+        "mean_cpu_utilization": 0.1109,
+        "peak_cpu_utilization": 0.1353,
+        "migration_count": 97,
+        "transition_count": 7,
+        "mean_execution_time_ms": 0.1277,
+        "total_execution_time_ms": 3.83,
+        "scalarized_fitness": 0.819801,
+        "metadata": {
+          "wall_clock_time_sec": 0.01,
+          "transition_energy_kwh": 0.0083,
+          "migration_energy_kwh": 0.0485
+        }
+      },
+      "Best Fit Decreasing (BFD)": {
+        "algorithm_name": "Best Fit Decreasing (BFD)",
+        "total_energy_kwh": 4.4267,
+        "energy_reduction_pct": 17.64,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 14.97,
+        "active_hosts_peak": 15,
+        "mean_cpu_utilization": 0.1109,
+        "peak_cpu_utilization": 0.1353,
+        "migration_count": 97,
+        "transition_count": 7,
+        "mean_execution_time_ms": 0.2819,
+        "total_execution_time_ms": 8.46,
+        "scalarized_fitness": 0.819801,
+        "metadata": {
+          "wall_clock_time_sec": 0.02,
+          "transition_energy_kwh": 0.0083,
+          "migration_energy_kwh": 0.0485
+        }
+      },
+      "Threshold-Based Consolidation": {
+        "algorithm_name": "Threshold-Based Consolidation",
+        "total_energy_kwh": 1.1009,
+        "energy_reduction_pct": 79.52,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 2.6,
+        "active_hosts_peak": 20,
+        "mean_cpu_utilization": 0.0836,
+        "peak_cpu_utilization": 0.2661,
+        "migration_count": 11,
+        "transition_count": 18,
+        "mean_execution_time_ms": 0.0193,
+        "total_execution_time_ms": 0.58,
+        "scalarized_fitness": 0.199027,
+        "metadata": {
+          "wall_clock_time_sec": 0.0,
+          "transition_energy_kwh": 0.0014,
+          "migration_energy_kwh": 0.0055
+        }
+      },
+      "Predictive Energy-Aware (Proposed)": {
+        "algorithm_name": "Predictive Energy-Aware (Proposed)",
+        "total_energy_kwh": 2.686,
+        "energy_reduction_pct": 50.02,
+        "sla_violation_count": 0,
+        "sla_violation_magnitude": 0.0,
+        "active_hosts_mean": 7.0,
+        "active_hosts_peak": 7,
+        "mean_cpu_utilization": 0.1392,
+        "peak_cpu_utilization": 0.1623,
+        "migration_count": 21,
+        "transition_count": 13,
+        "mean_execution_time_ms": 0.0907,
+        "total_execution_time_ms": 2.72,
+        "scalarized_fitness": 0.30658,
+        "metadata": {
+          "wall_clock_time_sec": 0.01,
+          "transition_energy_kwh": 0.001,
+          "migration_energy_kwh": 0.0105
+        }
+      }
+    }
+  },
+  "p90_headroom_sensitivity": {
+    "0.70": {
+      "algorithm_name": "Predictive Energy-Aware (Proposed)",
+      "total_energy_kwh": 3.8171,
+      "energy_reduction_pct": 28.98,
+      "sla_violation_count": 0,
+      "sla_violation_magnitude": 0.0,
+      "active_hosts_mean": 11.27,
+      "active_hosts_peak": 13,
+      "mean_cpu_utilization": 0.1242,
+      "peak_cpu_utilization": 0.1424,
+      "migration_count": 16,
+      "transition_count": 9,
+      "mean_execution_time_ms": 0.1282,
+      "total_execution_time_ms": 3.84,
+      "scalarized_fitness": 0.284684,
+      "metadata": {
+        "wall_clock_time_sec": 0.01,
+        "transition_energy_kwh": 0.0007,
+        "migration_energy_kwh": 0.008
+      }
+    },
+    "0.75": {
+      "algorithm_name": "Predictive Energy-Aware (Proposed)",
+      "total_energy_kwh": 3.7202,
+      "energy_reduction_pct": 30.78,
+      "sla_violation_count": 0,
+      "sla_violation_magnitude": 0.0,
+      "active_hosts_mean": 11.0,
+      "active_hosts_peak": 11,
+      "mean_cpu_utilization": 0.1239,
+      "peak_cpu_utilization": 0.1416,
+      "migration_count": 17,
+      "transition_count": 9,
+      "mean_execution_time_ms": 0.1176,
+      "total_execution_time_ms": 3.53,
+      "scalarized_fitness": 0.282808,
+      "metadata": {
+        "wall_clock_time_sec": 0.01,
+        "transition_energy_kwh": 0.0007,
+        "migration_energy_kwh": 0.0085
+      }
+    },
+    "0.80": {
+      "algorithm_name": "Predictive Energy-Aware (Proposed)",
+      "total_energy_kwh": 2.9682,
+      "energy_reduction_pct": 44.77,
+      "sla_violation_count": 0,
+      "sla_violation_magnitude": 0.0,
+      "active_hosts_mean": 8.23,
+      "active_hosts_peak": 9,
+      "mean_cpu_utilization": 0.1273,
+      "peak_cpu_utilization": 0.149,
+      "migration_count": 20,
+      "transition_count": 12,
+      "mean_execution_time_ms": 0.1094,
+      "total_execution_time_ms": 3.28,
+      "scalarized_fitness": 0.258728,
+      "metadata": {
+        "wall_clock_time_sec": 0.01,
+        "transition_energy_kwh": 0.0009,
+        "migration_energy_kwh": 0.01
+      }
+    },
+    "0.85": {
+      "algorithm_name": "Predictive Energy-Aware (Proposed)",
+      "total_energy_kwh": 2.686,
+      "energy_reduction_pct": 50.02,
+      "sla_violation_count": 0,
+      "sla_violation_magnitude": 0.0,
+      "active_hosts_mean": 7.0,
+      "active_hosts_peak": 7,
+      "mean_cpu_utilization": 0.1392,
+      "peak_cpu_utilization": 0.1623,
+      "migration_count": 21,
+      "transition_count": 13,
+      "mean_execution_time_ms": 0.0793,
+      "total_execution_time_ms": 2.38,
+      "scalarized_fitness": 0.24944,
+      "metadata": {
+        "wall_clock_time_sec": 0.01,
+        "transition_energy_kwh": 0.001,
+        "migration_energy_kwh": 0.0105
+      }
+    },
+    "0.90": {
+      "algorithm_name": "Predictive Energy-Aware (Proposed)",
+      "total_energy_kwh": 2.3521,
+      "energy_reduction_pct": 56.24,
+      "sla_violation_count": 0,
+      "sla_violation_magnitude": 0.0,
+      "active_hosts_mean": 6.0,
+      "active_hosts_peak": 6,
+      "mean_cpu_utilization": 0.1359,
+      "peak_cpu_utilization": 0.1469,
+      "migration_count": 20,
+      "transition_count": 14,
+      "mean_execution_time_ms": 0.0854,
+      "total_execution_time_ms": 2.56,
+      "scalarized_fitness": 0.234084,
+      "metadata": {
+        "wall_clock_time_sec": 0.01,
+        "transition_energy_kwh": 0.0011,
+        "migration_energy_kwh": 0.01
+      }
+    },
+    "0.95": {
+      "algorithm_name": "Predictive Energy-Aware (Proposed)",
+      "total_energy_kwh": 2.0458,
+      "energy_reduction_pct": 61.94,
+      "sla_violation_count": 0,
+      "sla_violation_magnitude": 0.0,
+      "active_hosts_mean": 5.0,
+      "active_hosts_peak": 5,
+      "mean_cpu_utilization": 0.1351,
+      "peak_cpu_utilization": 0.1457,
+      "migration_count": 24,
+      "transition_count": 15,
+      "mean_execution_time_ms": 0.0883,
+      "total_execution_time_ms": 2.65,
+      "scalarized_fitness": 0.229832,
+      "metadata": {
+        "wall_clock_time_sec": 0.01,
+        "transition_energy_kwh": 0.0011,
+        "migration_energy_kwh": 0.012
+      }
+    }
+  },
+  "multiseed_robustness": {
+    "raw_runs": {
+      "42": {
+        "StaticAllocation": {
+          "algorithm_name": "StaticAllocation",
+          "total_energy_kwh": 5.2299,
+          "energy_reduction_pct": 0.0,
+          "sla_violation_count": 0,
+          "sla_violation_magnitude": 0.0,
+          "active_hosts_mean": 20.0,
+          "active_hosts_peak": 20,
+          "mean_cpu_utilization": 0.0815,
+          "peak_cpu_utilization": 0.0952,
+          "migration_count": 0,
+          "transition_count": 0,
+          "mean_execution_time_ms": 0.0001,
+          "total_execution_time_ms": 0.0,
+          "scalarized_fitness": 0.309196,
+          "metadata": {
+            "wall_clock_time_sec": 0.0,
+            "transition_energy_kwh": 0.0,
+            "migration_energy_kwh": 0.0
+          }
+        },
+        "First Fit Decreasing (FFD)": {
+          "algorithm_name": "First Fit Decreasing (FFD)",
+          "total_energy_kwh": 4.3508,
+          "energy_reduction_pct": 16.81,
+          "sla_violation_count": 0,
+          "sla_violation_magnitude": 0.0,
+          "active_hosts_mean": 14.97,
+          "active_hosts_peak": 15,
+          "mean_cpu_utilization": 0.1059,
+          "peak_cpu_utilization": 0.1269,
+          "migration_count": 143,
+          "transition_count": 7,
+          "mean_execution_time_ms": 0.1465,
+          "total_execution_time_ms": 4.4,
+          "scalarized_fitness": 0.565032,
+          "metadata": {
+            "wall_clock_time_sec": 0.01,
+            "transition_energy_kwh": 0.0083,
+            "migration_energy_kwh": 0.0715
+          }
+        },
+        "Best Fit Decreasing (BFD)": {
+          "algorithm_name": "Best Fit Decreasing (BFD)",
+          "total_energy_kwh": 4.3508,
+          "energy_reduction_pct": 16.81,
+          "sla_violation_count": 0,
+          "sla_violation_magnitude": 0.0,
+          "active_hosts_mean": 14.97,
+          "active_hosts_peak": 15,
+          "mean_cpu_utilization": 0.1059,
+          "peak_cpu_utilization": 0.1269,
+          "migration_count": 143,
+          "transition_count": 7,
+          "mean_execution_time_ms": 0.2987,
+          "total_execution_time_ms": 8.96,
+          "scalarized_fitness": 0.565032,
+          "metadata": {
+            "wall_clock_time_sec": 0.02,
+            "transition_energy_kwh": 0.0083,
+            "migration_energy_kwh": 0.0715
+          }
+        },
+        "Threshold-Based Consolidation": {
+          "algorithm_name": "Threshold-Based Consolidation",
+          "total_energy_kwh": 0.9975,
+          "energy_reduction_pct": 80.93,
+          "sla_violation_count": 0,
+          "sla_violation_magnitude": 0.0,
+          "active_hosts_mean": 1.67,
+          "active_hosts_peak": 20,
+          "mean_cpu_utilization": 0.1938,
+          "peak_cpu_utilization": 0.2275,
+          "migration_count": 12,
+          "transition_count": 19,
+          "mean_execution_time_ms": 0.0164,
+          "total_execution_time_ms": 0.49,
+          "scalarized_fitness": 0.1639,
+          "metadata": {
+            "wall_clock_time_sec": 0.0,
+            "transition_energy_kwh": 0.0015,
+            "migration_energy_kwh": 0.006
+          }
+        },
+        "Predictive Energy-Aware (Proposed)": {
+          "algorithm_name": "Predictive Energy-Aware (Proposed)",
+          "total_energy_kwh": 3.1547,
+          "energy_reduction_pct": 39.68,
+          "sla_violation_count": 0,
+          "sla_violation_magnitude": 0.0,
+          "active_hosts_mean": 9.0,
+          "active_hosts_peak": 9,
+          "mean_cpu_utilization": 0.1271,
+          "peak_cpu_utilization": 0.1539,
+          "migration_count": 15,
+          "transition_count": 11,
+          "mean_execution_time_ms": 0.1347,
+          "total_execution_time_ms": 4.04,
+          "scalarized_fitness": 0.256188,
+          "metadata": {
+            "wall_clock_time_sec": 0.01,
+            "transition_energy_kwh": 0.0008,
+            "migration_energy_kwh": 0.0075
+          }
+        }
+      },
+      "101": {
+        "StaticAllocation": {
+          "algorithm_name": "StaticAllocation",
+          "total_energy_kwh": 5.1716,
+          "energy_reduction_pct": 0.0,
+          "sla_violation_count": 0,
+          "sla_violation_magnitude": 0.0,
+          "active_hosts_mean": 20.0,
+          "active_hosts_peak": 20,
+          "mean_cpu_utilization": 0.0843,
+          "peak_cpu_utilization": 0.098,
+          "migration_count": 0,
+          "transition_count": 0,
+          "mean_execution_time_ms": 0.0001,
+          "total_execution_time_ms": 0.0,
+          "scalarized_fitness": 0.306864,
+          "metadata": {
+            "wall_clock_time_sec": 0.0,
+            "transition_energy_kwh": 0.0,
+            "migration_energy_kwh": 0.0
+          }
+        },
+        "First Fit Decreasing (FFD)": {
+          "algorithm_name": "First Fit Decreasing (FFD)",
+          "total_energy_kwh": 4.4046,
+          "energy_reduction_pct": 14.83,
+          "sla_violation_count": 0,
+          "sla_violation_magnitude": 0.0,
+          "active_hosts_mean": 14.97,
+          "active_hosts_peak": 15,
+          "mean_cpu_utilization": 0.1102,
+          "peak_cpu_utilization": 0.1249,
+          "migration_count": 161,
+          "transition_count": 7,
+          "mean_execution_time_ms": 0.1442,
+          "total_execution_time_ms": 4.32,
+          "scalarized_fitness": 0.603184,
+          "metadata": {
+            "wall_clock_time_sec": 0.01,
+            "transition_energy_kwh": 0.0083,
+            "migration_energy_kwh": 0.0805
+          }
+        },
+        "Best Fit Decreasing (BFD)": {
+          "algorithm_name": "Best Fit Decreasing (BFD)",
+          "total_energy_kwh": 4.4046,
+          "energy_reduction_pct": 14.83,
+          "sla_violation_count": 0,
+          "sla_violation_magnitude": 0.0,
+          "active_hosts_mean": 14.97,
+          "active_hosts_peak": 15,
+          "mean_cpu_utilization": 0.1102,
+          "peak_cpu_utilization": 0.1249,
+          "migration_count": 161,
+          "transition_count": 7,
+          "mean_execution_time_ms": 0.2969,
+          "total_execution_time_ms": 8.91,
+          "scalarized_fitness": 0.603184,
+          "metadata": {
+            "wall_clock_time_sec": 0.02,
+            "transition_energy_kwh": 0.0083,
+            "migration_energy_kwh": 0.0805
+          }
+        },
+        "Threshold-Based Consolidation": {
+          "algorithm_name": "Threshold-Based Consolidation",
+          "total_energy_kwh": 0.6382,
+          "energy_reduction_pct": 87.66,
+          "sla_violation_count": 0,
+          "sla_violation_magnitude": 0.0,
+          "active_hosts_mean": 0.67,
+          "active_hosts_peak": 20,
+          "mean_cpu_utilization": 0.0025,
+          "peak_cpu_utilization": 0.076,
+          "migration_count": 11,
+          "transition_count": 20,
+          "mean_execution_time_ms": 0.013,
+          "total_execution_time_ms": 0.39,
+          "scalarized_fitness": 0.147528,
+          "metadata": {
+            "wall_clock_time_sec": 0.0,
+            "transition_energy_kwh": 0.0015,
+            "migration_energy_kwh": 0.0055
+          }
+        },
+        "Predictive Energy-Aware (Proposed)": {
+          "algorithm_name": "Predictive Energy-Aware (Proposed)",
+          "total_energy_kwh": 2.6384,
+          "energy_reduction_pct": 48.98,
+          "sla_violation_count": 0,
+          "sla_violation_magnitude": 0.0,
+          "active_hosts_mean": 7.0,
+          "active_hosts_peak": 7,
+          "mean_cpu_utilization": 0.1394,
+          "peak_cpu_utilization": 0.1473,
+          "migration_count": 15,
+          "transition_count": 13,
+          "mean_execution_time_ms": 0.1166,
+          "total_execution_time_ms": 3.5,
+          "scalarized_fitness": 0.235536,
+          "metadata": {
+            "wall_clock_time_sec": 0.01,
+            "transition_energy_kwh": 0.001,
+            "migration_energy_kwh": 0.0075
+          }
+        }
+      },
+      "777": {
+        "StaticAllocation": {
+          "algorithm_name": "StaticAllocation",
+          "total_energy_kwh": 5.233,
+          "energy_reduction_pct": 0.0,
+          "sla_violation_count": 0,
+          "sla_violation_magnitude": 0.0,
+          "active_hosts_mean": 20.0,
+          "active_hosts_peak": 20,
+          "mean_cpu_utilization": 0.0876,
+          "peak_cpu_utilization": 0.1052,
+          "migration_count": 0,
+          "transition_count": 0,
+          "mean_execution_time_ms": 0.0001,
+          "total_execution_time_ms": 0.0,
+          "scalarized_fitness": 0.30932,
+          "metadata": {
+            "wall_clock_time_sec": 0.0,
+            "transition_energy_kwh": 0.0,
+            "migration_energy_kwh": 0.0
+          }
+        },
+        "First Fit Decreasing (FFD)": {
+          "algorithm_name": "First Fit Decreasing (FFD)",
+          "total_energy_kwh": 4.4788,
+          "energy_reduction_pct": 14.41,
+          "sla_violation_count": 0,
+          "sla_violation_magnitude": 0.0,
+          "active_hosts_mean": 14.97,
+          "active_hosts_peak": 15,
+          "mean_cpu_utilization": 0.114,
+          "peak_cpu_utilization": 0.1403,
+          "migration_count": 153,
+          "transition_count": 7,
+          "mean_execution_time_ms": 0.1532,
+          "total_execution_time_ms": 4.6,
+          "scalarized_fitness": 0.590152,
+          "metadata": {
+            "wall_clock_time_sec": 0.01,
+            "transition_energy_kwh": 0.0083,
+            "migration_energy_kwh": 0.0765
+          }
+        },
+        "Best Fit Decreasing (BFD)": {
+          "algorithm_name": "Best Fit Decreasing (BFD)",
+          "total_energy_kwh": 4.4788,
+          "energy_reduction_pct": 14.41,
+          "sla_violation_count": 0,
+          "sla_violation_magnitude": 0.0,
+          "active_hosts_mean": 14.97,
+          "active_hosts_peak": 15,
+          "mean_cpu_utilization": 0.114,
+          "peak_cpu_utilization": 0.1403,
+          "migration_count": 153,
+          "transition_count": 7,
+          "mean_execution_time_ms": 0.299,
+          "total_execution_time_ms": 8.97,
+          "scalarized_fitness": 0.590152,
+          "metadata": {
+            "wall_clock_time_sec": 0.02,
+            "transition_energy_kwh": 0.0083,
+            "migration_energy_kwh": 0.0765
+          }
+        },
+        "Threshold-Based Consolidation": {
+          "algorithm_name": "Threshold-Based Consolidation",
+          "total_energy_kwh": 0.9041,
+          "energy_reduction_pct": 82.72,
+          "sla_violation_count": 0,
+          "sla_violation_magnitude": 0.0,
+          "active_hosts_mean": 1.63,
+          "active_hosts_peak": 20,
+          "mean_cpu_utilization": 0.1193,
+          "peak_cpu_utilization": 0.3437,
+          "migration_count": 12,
+          "transition_count": 19,
+          "mean_execution_time_ms": 0.0137,
+          "total_execution_time_ms": 0.41,
+          "scalarized_fitness": 0.160164,
+          "metadata": {
+            "wall_clock_time_sec": 0.0,
+            "transition_energy_kwh": 0.0015,
+            "migration_energy_kwh": 0.006
+          }
+        },
+        "Predictive Energy-Aware (Proposed)": {
+          "algorithm_name": "Predictive Energy-Aware (Proposed)",
+          "total_energy_kwh": 2.6748,
+          "energy_reduction_pct": 48.89,
+          "sla_violation_count": 0,
+          "sla_violation_magnitude": 0.0,
+          "active_hosts_mean": 6.9,
+          "active_hosts_peak": 7,
+          "mean_cpu_utilization": 0.1584,
+          "peak_cpu_utilization": 0.184,
+          "migration_count": 21,
+          "transition_count": 15,
+          "mean_execution_time_ms": 0.0879,
+          "total_execution_time_ms": 2.64,
+          "scalarized_fitness": 0.253992,
+          "metadata": {
+            "wall_clock_time_sec": 0.01,
+            "transition_energy_kwh": 0.0089,
+            "migration_energy_kwh": 0.0105
+          }
+        }
+      },
+      "999": {
+        "StaticAllocation": {
+          "algorithm_name": "StaticAllocation",
+          "total_energy_kwh": 4.9502,
+          "energy_reduction_pct": 0.0,
+          "sla_violation_count": 0,
+          "sla_violation_magnitude": 0.0,
+          "active_hosts_mean": 20.0,
+          "active_hosts_peak": 20,
+          "mean_cpu_utilization": 0.0725,
+          "peak_cpu_utilization": 0.0889,
+          "migration_count": 0,
+          "transition_count": 0,
+          "mean_execution_time_ms": 0.0001,
+          "total_execution_time_ms": 0.0,
+          "scalarized_fitness": 0.298008,
+          "metadata": {
+            "wall_clock_time_sec": 0.0,
+            "transition_energy_kwh": 0.0,
+            "migration_energy_kwh": 0.0
+          }
+        },
+        "First Fit Decreasing (FFD)": {
+          "algorithm_name": "First Fit Decreasing (FFD)",
+          "total_energy_kwh": 4.2089,
+          "energy_reduction_pct": 14.98,
+          "sla_violation_count": 0,
+          "sla_violation_magnitude": 0.0,
+          "active_hosts_mean": 14.97,
+          "active_hosts_peak": 15,
+          "mean_cpu_utilization": 0.0941,
+          "peak_cpu_utilization": 0.1099,
+          "migration_count": 189,
+          "transition_count": 7,
+          "mean_execution_time_ms": 0.1259,
+          "total_execution_time_ms": 3.78,
+          "scalarized_fitness": 0.651356,
+          "metadata": {
+            "wall_clock_time_sec": 0.01,
+            "transition_energy_kwh": 0.0083,
+            "migration_energy_kwh": 0.0945
+          }
+        },
+        "Best Fit Decreasing (BFD)": {
+          "algorithm_name": "Best Fit Decreasing (BFD)",
+          "total_energy_kwh": 4.2089,
+          "energy_reduction_pct": 14.98,
+          "sla_violation_count": 0,
+          "sla_violation_magnitude": 0.0,
+          "active_hosts_mean": 14.97,
+          "active_hosts_peak": 15,
+          "mean_cpu_utilization": 0.0941,
+          "peak_cpu_utilization": 0.1099,
+          "migration_count": 189,
+          "transition_count": 7,
+          "mean_execution_time_ms": 0.2802,
+          "total_execution_time_ms": 8.41,
+          "scalarized_fitness": 0.651356,
+          "metadata": {
+            "wall_clock_time_sec": 0.02,
+            "transition_energy_kwh": 0.0083,
+            "migration_energy_kwh": 0.0945
+          }
+        },
+        "Threshold-Based Consolidation": {
+          "algorithm_name": "Threshold-Based Consolidation",
+          "total_energy_kwh": 0.8933,
+          "energy_reduction_pct": 81.95,
+          "sla_violation_count": 0,
+          "sla_violation_magnitude": 0.0,
+          "active_hosts_mean": 1.63,
+          "active_hosts_peak": 20,
+          "mean_cpu_utilization": 0.0858,
+          "peak_cpu_utilization": 0.2423,
+          "migration_count": 12,
+          "transition_count": 19,
+          "mean_execution_time_ms": 0.0154,
+          "total_execution_time_ms": 0.46,
+          "scalarized_fitness": 0.159732,
+          "metadata": {
+            "wall_clock_time_sec": 0.0,
+            "transition_energy_kwh": 0.0015,
+            "migration_energy_kwh": 0.006
+          }
+        },
+        "Predictive Energy-Aware (Proposed)": {
+          "algorithm_name": "Predictive Energy-Aware (Proposed)",
+          "total_energy_kwh": 2.3103,
+          "energy_reduction_pct": 53.33,
+          "sla_violation_count": 0,
+          "sla_violation_magnitude": 0.0,
+          "active_hosts_mean": 6.0,
+          "active_hosts_peak": 6,
+          "mean_cpu_utilization": 0.1365,
+          "peak_cpu_utilization": 0.1807,
+          "migration_count": 21,
+          "transition_count": 14,
+          "mean_execution_time_ms": 0.0935,
+          "total_execution_time_ms": 2.8,
+          "scalarized_fitness": 0.234412,
+          "metadata": {
+            "wall_clock_time_sec": 0.01,
+            "transition_energy_kwh": 0.0011,
+            "migration_energy_kwh": 0.0105
+          }
+        }
+      },
+      "2024": {
+        "StaticAllocation": {
+          "algorithm_name": "StaticAllocation",
+          "total_energy_kwh": 5.5946,
+          "energy_reduction_pct": 0.0,
+          "sla_violation_count": 0,
+          "sla_violation_magnitude": 0.0,
+          "active_hosts_mean": 20.0,
+          "active_hosts_peak": 20,
+          "mean_cpu_utilization": 0.0992,
+          "peak_cpu_utilization": 0.1291,
+          "migration_count": 0,
+          "transition_count": 0,
+          "mean_execution_time_ms": 0.0001,
+          "total_execution_time_ms": 0.0,
+          "scalarized_fitness": 0.323784,
+          "metadata": {
+            "wall_clock_time_sec": 0.0,
+            "transition_energy_kwh": 0.0,
+            "migration_energy_kwh": 0.0
+          }
+        },
+        "First Fit Decreasing (FFD)": {
+          "algorithm_name": "First Fit Decreasing (FFD)",
+          "total_energy_kwh": 4.6569,
+          "energy_reduction_pct": 16.76,
+          "sla_violation_count": 0,
+          "sla_violation_magnitude": 0.0,
+          "active_hosts_mean": 14.97,
+          "active_hosts_peak": 15,
+          "mean_cpu_utilization": 0.1287,
+          "peak_cpu_utilization": 0.1551,
+          "migration_count": 137,
+          "transition_count": 7,
+          "mean_execution_time_ms": 0.1439,
+          "total_execution_time_ms": 4.32,
+          "scalarized_fitness": 0.565276,
+          "metadata": {
+            "wall_clock_time_sec": 0.01,
+            "transition_energy_kwh": 0.0083,
+            "migration_energy_kwh": 0.0685
+          }
+        },
+        "Best Fit Decreasing (BFD)": {
+          "algorithm_name": "Best Fit Decreasing (BFD)",
+          "total_energy_kwh": 4.6569,
+          "energy_reduction_pct": 16.76,
+          "sla_violation_count": 0,
+          "sla_violation_magnitude": 0.0,
+          "active_hosts_mean": 14.97,
+          "active_hosts_peak": 15,
+          "mean_cpu_utilization": 0.1287,
+          "peak_cpu_utilization": 0.1551,
+          "migration_count": 137,
+          "transition_count": 7,
+          "mean_execution_time_ms": 0.3006,
+          "total_execution_time_ms": 9.02,
+          "scalarized_fitness": 0.565276,
+          "metadata": {
+            "wall_clock_time_sec": 0.02,
+            "transition_energy_kwh": 0.0083,
+            "migration_energy_kwh": 0.0685
+          }
+        },
+        "Threshold-Based Consolidation": {
+          "algorithm_name": "Threshold-Based Consolidation",
+          "total_energy_kwh": 1.8143,
+          "energy_reduction_pct": 67.57,
+          "sla_violation_count": 0,
+          "sla_violation_magnitude": 0.0,
+          "active_hosts_mean": 3.73,
+          "active_hosts_peak": 20,
+          "mean_cpu_utilization": 0.2328,
+          "peak_cpu_utilization": 0.2737,
+          "migration_count": 11,
+          "transition_count": 17,
+          "mean_execution_time_ms": 0.0178,
+          "total_execution_time_ms": 0.53,
+          "scalarized_fitness": 0.194572,
+          "metadata": {
+            "wall_clock_time_sec": 0.0,
+            "transition_energy_kwh": 0.0013,
+            "migration_energy_kwh": 0.0055
+          }
+        },
+        "Predictive Energy-Aware (Proposed)": {
+          "algorithm_name": "Predictive Energy-Aware (Proposed)",
+          "total_energy_kwh": 3.7503,
+          "energy_reduction_pct": 32.97,
+          "sla_violation_count": 0,
+          "sla_violation_magnitude": 0.0,
+          "active_hosts_mean": 10.0,
+          "active_hosts_peak": 10,
+          "mean_cpu_utilization": 0.1614,
+          "peak_cpu_utilization": 0.2097,
+          "migration_count": 19,
+          "transition_count": 10,
+          "mean_execution_time_ms": 0.1133,
+          "total_execution_time_ms": 3.4,
+          "scalarized_fitness": 0.288012,
+          "metadata": {
+            "wall_clock_time_sec": 0.01,
+            "transition_energy_kwh": 0.0008,
+            "migration_energy_kwh": 0.0095
+          }
+        }
+      }
+    },
+    "statistics": {
+      "StaticAllocation": {
+        "energy_mean_kwh": 5.2359,
+        "energy_std_kwh": 0.2316,
+        "energy_ci95_kwh": 0.203,
+        "reduction_mean_pct": 0.0,
+        "reduction_std_pct": 0.0,
+        "active_hosts_mean": 20.0,
+        "active_hosts_std": 0.0,
+        "migrations_mean": 0.0,
+        "migrations_std": 0.0
+      },
+      "First Fit Decreasing (FFD)": {
+        "energy_mean_kwh": 4.42,
+        "energy_std_kwh": 0.1652,
+        "energy_ci95_kwh": 0.1448,
+        "reduction_mean_pct": 15.56,
+        "reduction_std_pct": 1.14,
+        "active_hosts_mean": 14.97,
+        "active_hosts_std": 0.0,
+        "migrations_mean": 156.6,
+        "migrations_std": 20.3
+      },
+      "Best Fit Decreasing (BFD)": {
+        "energy_mean_kwh": 4.42,
+        "energy_std_kwh": 0.1652,
+        "energy_ci95_kwh": 0.1448,
+        "reduction_mean_pct": 15.56,
+        "reduction_std_pct": 1.14,
+        "active_hosts_mean": 14.97,
+        "active_hosts_std": 0.0,
+        "migrations_mean": 156.6,
+        "migrations_std": 20.3
+      },
+      "Threshold-Based Consolidation": {
+        "energy_mean_kwh": 1.0495,
+        "energy_std_kwh": 0.4479,
+        "energy_ci95_kwh": 0.3926,
+        "reduction_mean_pct": 80.17,
+        "reduction_std_pct": 7.5,
+        "active_hosts_mean": 1.87,
+        "active_hosts_std": 1.12,
+        "migrations_mean": 11.6,
+        "migrations_std": 0.5
+      },
+      "Predictive Energy-Aware (Proposed)": {
+        "energy_mean_kwh": 2.9057,
+        "energy_std_kwh": 0.56,
+        "energy_ci95_kwh": 0.4909,
+        "reduction_mean_pct": 44.77,
+        "reduction_std_pct": 8.26,
+        "active_hosts_mean": 7.78,
+        "active_hosts_std": 1.66,
+        "migrations_mean": 18.2,
+        "migrations_std": 3.0
+      }
+    }
+  }
+}
