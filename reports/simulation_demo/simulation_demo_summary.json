@@ -1,0 +1,20 @@
+{
+  "total_steps": 30,
+  "simulated_duration_hours": 2.5,
+  "total_energy_kwh": 2.601,
+  "transition_energy_kwh": 0.0002,
+  "mean_power_watts": 1040.35,
+  "peak_power_watts": 1799.0,
+  "mean_cpu_utilization": 0.128,
+  "total_sla_violations": 0,
+  "total_successful_allocations": 30,
+  "total_failed_allocations": 0,
+  "total_successful_migrations": 6,
+  "total_state_transitions": 2,
+  "power_profile_used": {
+    "system": "PowerEdge R640",
+    "vendor": "Dell Inc.",
+    "active_idle_watts": 55.0,
+    "peak_watts": 469.0
+  }
+}
