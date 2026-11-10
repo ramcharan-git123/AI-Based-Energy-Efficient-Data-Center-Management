@@ -98,7 +98,7 @@ class DatasetValidationEngine:
         }
 
     def validate_azure_2019(self, sample_chunks: int = 2) -> dict:
-        """Validate Azure 2019 compressed CPU workload time-series."""
+        """Validate Azure 2019 compressed CPU workload time-series across all available files."""
         cpu_pattern = settings.dataset_files.azure_2019_cpu_file_pattern
         matching_files = sorted(list(self.dataset_dir.glob(cpu_pattern)))
 
@@ -109,13 +109,36 @@ class DatasetValidationEngine:
                 "quality_warnings": ["No CPU reading files matching pattern found."],
             }
 
+        files_audit = []
+        all_intervals_five_minute = True
+
+        # Independently audit each matching file
+        for fpath in matching_files:
+            size_mb = fpath.stat().st_size / (1024 * 1024)
+            interval_stats = verify_sampling_interval(fpath, target_distinct_timestamps=4)
+            if not interval_stats.is_five_minute_interval:
+                all_intervals_five_minute = False
+
+            # Sample first chunk from each file
+            chunk = next(stream_cpu_readings(fpath, chunk_size=20000, max_chunks=1))
+            min_ts = int(chunk["timestamp"].min())
+            max_ts = int(chunk["timestamp"].max())
+            valid_pct = float(chunk["is_valid_reading"].mean() * 100)
+
+            files_audit.append(
+                {
+                    "file_name": fpath.name,
+                    "size_mb": round(size_mb, 2),
+                    "start_timestamp_seconds": min_ts,
+                    "end_timestamp_seconds": max_ts,
+                    "sampling_interval_median_sec": interval_stats.median_delta_seconds,
+                    "is_five_minute_interval": interval_stats.is_five_minute_interval,
+                    "valid_readings_pct": round(valid_pct, 2),
+                }
+            )
+
+        # Deep audit on first file with sample_chunks
         first_file = matching_files[0]
-        file_size_mb = first_file.stat().st_size / (1024 * 1024)
-
-        # 1. Verify sampling interval
-        interval_stats = verify_sampling_interval(first_file, target_distinct_timestamps=4)
-
-        # 2. Stream sample chunks and evaluate value boundaries
         total_records = 0
         invalid_records = 0
         unique_vms: set[str] = set()
@@ -130,10 +153,8 @@ class DatasetValidationEngine:
             max_cpu_obs = max(max_cpu_obs, float(chunk["max_cpu"].max()))
 
         warnings = []
-        if not interval_stats.is_five_minute_interval:
-            warnings.append(
-                f"Sampling interval is not exactly 300s (median: {interval_stats.median_delta_seconds}s)."
-            )
+        if not all_intervals_five_minute:
+            warnings.append("Some CPU trace files did not exhibit 300s median sampling intervals.")
         if invalid_records > 0:
             warnings.append(
                 f"Detected {invalid_records} anomalous/inverted CPU readings in sample. "
@@ -142,16 +163,12 @@ class DatasetValidationEngine:
 
         return {
             "dataset_name": "Azure 2019 VM CPU Time-Series",
-            "file_analyzed": first_file.name,
             "total_files_matching": len(matching_files),
-            "file_size_mb": round(file_size_mb, 2),
+            "files_audit": files_audit,
             "status": "VALID",
-            "sampling_interval": {
-                "unique_timestamps_checked": interval_stats.unique_timestamps,
-                "median_delta_seconds": interval_stats.median_delta_seconds,
-                "is_five_minute_interval": interval_stats.is_five_minute_interval,
-            },
+            "five_minute_interval_confirmed_all_files": all_intervals_five_minute,
             "sample_audit": {
+                "file_analyzed_deeply": first_file.name,
                 "records_sampled": total_records,
                 "unique_vms_in_sample": len(unique_vms),
                 "cpu_utilization_range": [round(min_cpu_obs, 2), round(max_cpu_obs, 2)],
@@ -279,22 +296,28 @@ class DatasetValidationEngine:
         for w in ta["quality_warnings"]:
             lines.append(f"  - ⚠️ {w}")
 
+        tb = report["tracks"]["track_b_azure_2019"]
         lines.extend(
             [
                 "",
                 "## 3. Track B: Azure 2019 VM CPU Time-Series Readings",
-            ]
-        )
-        tb = report["tracks"]["track_b_azure_2019"]
-        lines.extend(
-            [
-                f"- **Analyzed File:** `{tb['file_analyzed']}` ({tb['file_size_mb']} MB)",
                 f"- **Total Matching Files:** {tb['total_files_matching']}",
                 f"- **Status:** `{tb['status']}`",
-                f"- **5-Minute Sampling Interval Confirmed:** `{tb['sampling_interval']['is_five_minute_interval']}` (median: {tb['sampling_interval']['median_delta_seconds']}s)",
-                f"- **Sample Records Audited:** {tb['sample_audit']['records_sampled']:,}",
-                f"- **Unique VMs in Sample:** {tb['sample_audit']['unique_vms_in_sample']:,}",
-                f"- **Observed CPU Utilization Range:** `{tb['sample_audit']['cpu_utilization_range']}%`",
+                f"- **5-Minute Sampling Interval Confirmed Across All Files:** `{tb['five_minute_interval_confirmed_all_files']}`",
+                "- **Independently Validated Files:**",
+            ]
+        )
+        for fa in tb.get("files_audit", []):
+            lines.append(
+                f"  - `{fa['file_name']}` ({fa['size_mb']} MB) | start_ts: {fa['start_timestamp_seconds']}s, "
+                f"5-min interval: {fa['is_five_minute_interval']}, valid: {fa['valid_readings_pct']}%"
+            )
+        lines.extend(
+            [
+                f"- **Deep Sample Audit (on `{tb['sample_audit']['file_analyzed_deeply']}`):**",
+                f"  - Records Audited: {tb['sample_audit']['records_sampled']:,}",
+                f"  - Unique VMs in Sample: {tb['sample_audit']['unique_vms_in_sample']:,}",
+                f"  - Observed CPU Range: `{tb['sample_audit']['cpu_utilization_range']}%`",
                 "- **Quality Observations:**",
             ]
         )

@@ -1,5 +1,5 @@
 {
-  "report_timestamp": "2026-11-10T12:38:11.526120+00:00",
+  "report_timestamp": "2026-11-10T12:42:30.864081+00:00",
   "raw_dataset_source_directory": "D:\\Main el datasets",
   "tracks": {
     "track_a_azure_2020": {
@@ -63,16 +63,40 @@
     },
     "track_b_azure_2019": {
       "dataset_name": "Azure 2019 VM CPU Time-Series",
-      "file_analyzed": "trace_data_vm_cpu_readings_vm_cpu_readings-file-1-of-195.csv.gz",
       "total_files_matching": 3,
-      "file_size_mb": 816.59,
+      "files_audit": [
+        {
+          "file_name": "trace_data_vm_cpu_readings_vm_cpu_readings-file-1-of-195.csv.gz",
+          "size_mb": 816.59,
+          "start_timestamp_seconds": 0,
+          "end_timestamp_seconds": 0,
+          "sampling_interval_median_sec": 300.0,
+          "is_five_minute_interval": true,
+          "valid_readings_pct": 100.0
+        },
+        {
+          "file_name": "trace_data_vm_cpu_readings_vm_cpu_readings-file-2-of-195.csv.gz",
+          "size_mb": 817.11,
+          "start_timestamp_seconds": 13200,
+          "end_timestamp_seconds": 13200,
+          "sampling_interval_median_sec": 300.0,
+          "is_five_minute_interval": true,
+          "valid_readings_pct": 100.0
+        },
+        {
+          "file_name": "trace_data_vm_cpu_readings_vm_cpu_readings-file-3-of-195.csv.gz",
+          "size_mb": 817.02,
+          "start_timestamp_seconds": 26400,
+          "end_timestamp_seconds": 26400,
+          "sampling_interval_median_sec": 300.0,
+          "is_five_minute_interval": true,
+          "valid_readings_pct": 100.0
+        }
+      ],
       "status": "VALID",
-      "sampling_interval": {
-        "unique_timestamps_checked": 4,
-        "median_delta_seconds": 300.0,
-        "is_five_minute_interval": true
-      },
+      "five_minute_interval_confirmed_all_files": true,
       "sample_audit": {
+        "file_analyzed_deeply": "trace_data_vm_cpu_readings_vm_cpu_readings-file-1-of-195.csv.gz",
         "records_sampled": 100000,
         "unique_vms_in_sample": 100000,
         "cpu_utilization_range": [

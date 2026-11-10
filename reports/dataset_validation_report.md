@@ -1,5 +1,5 @@
 # Dataset Validation and Quality Audit Report
-**Generated At (UTC):** 2026-11-10T12:38:11.526120+00:00  
+**Generated At (UTC):** 2026-11-10T12:42:30.864081+00:00  
 **Raw Dataset Directory (Read-Only):** `D:\Main el datasets`  
 
 ## 1. Dataset Isolation & Experimental Boundaries
@@ -20,13 +20,17 @@
   - ⚠️ Found 87020 VMs with NULL end times. These represent long-running VMs that did not terminate before trace collection ended.
 
 ## 3. Track B: Azure 2019 VM CPU Time-Series Readings
-- **Analyzed File:** `trace_data_vm_cpu_readings_vm_cpu_readings-file-1-of-195.csv.gz` (816.59 MB)
 - **Total Matching Files:** 3
 - **Status:** `VALID`
-- **5-Minute Sampling Interval Confirmed:** `True` (median: 300.0s)
-- **Sample Records Audited:** 100,000
-- **Unique VMs in Sample:** 100,000
-- **Observed CPU Utilization Range:** `[0.0, 99.63]%`
+- **5-Minute Sampling Interval Confirmed Across All Files:** `True`
+- **Independently Validated Files:**
+  - `trace_data_vm_cpu_readings_vm_cpu_readings-file-1-of-195.csv.gz` (816.59 MB) | start_ts: 0s, 5-min interval: True, valid: 100.0%
+  - `trace_data_vm_cpu_readings_vm_cpu_readings-file-2-of-195.csv.gz` (817.11 MB) | start_ts: 13200s, 5-min interval: True, valid: 100.0%
+  - `trace_data_vm_cpu_readings_vm_cpu_readings-file-3-of-195.csv.gz` (817.02 MB) | start_ts: 26400s, 5-min interval: True, valid: 100.0%
+- **Deep Sample Audit (on `trace_data_vm_cpu_readings_vm_cpu_readings-file-1-of-195.csv.gz`):**
+  - Records Audited: 100,000
+  - Unique VMs in Sample: 100,000
+  - Observed CPU Range: `[0.0, 99.63]%`
 - **Quality Observations:**
 
 ## 4. Track C: SPECpower_ssj2008 Benchmark Results

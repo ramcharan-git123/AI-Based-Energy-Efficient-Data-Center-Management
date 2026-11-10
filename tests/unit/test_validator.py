@@ -32,16 +32,20 @@ def test_validator_markdown_formatting() -> None:
                 "quality_warnings": ["Test warning A"],
             },
             "track_b_azure_2019": {
-                "file_analyzed": "mock_cpu.csv.gz",
                 "total_files_matching": 1,
-                "file_size_mb": 5.0,
                 "status": "VALID",
-                "sampling_interval": {
-                    "unique_timestamps_checked": 5,
-                    "median_delta_seconds": 300.0,
-                    "is_five_minute_interval": True,
-                },
+                "five_minute_interval_confirmed_all_files": True,
+                "files_audit": [
+                    {
+                        "file_name": "mock_cpu.csv.gz",
+                        "size_mb": 5.0,
+                        "start_timestamp_seconds": 0,
+                        "is_five_minute_interval": True,
+                        "valid_readings_pct": 100.0,
+                    }
+                ],
                 "sample_audit": {
+                    "file_analyzed_deeply": "mock_cpu.csv.gz",
                     "records_sampled": 100,
                     "unique_vms_in_sample": 10,
                     "cpu_utilization_range": [5.0, 95.0],
