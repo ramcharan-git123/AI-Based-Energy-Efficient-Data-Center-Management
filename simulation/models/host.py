@@ -113,8 +113,10 @@ class HostServer:
         return total_demand / self.memory_capacity
 
     def is_oversubscribed(self) -> bool:
-        """True if dynamic CPU demand exceeds physical host capacity (u > 1.0)."""
-        return self.get_current_cpu_utilization() > 1.0
+        """True if dynamic CPU or memory demand exceeds physical host capacity (u > 1.0)."""
+        return (self.get_current_cpu_utilization() > 1.0) or (
+            self.get_current_memory_utilization() > 1.0
+        )
 
     def calculate_instantaneous_power(self) -> float:
         """Calculate host power draw (Watts) based on state and current load.

@@ -111,6 +111,11 @@ class DataCenterSimulator:
         reason: str = "consolidation",
     ) -> bool:
         """Migrate an allocated VM to a different host and account for migration energy."""
+        # Check if VM is already on target host (avoid charging no-op migration)
+        target_host = self.cluster.hosts.get(target_host_id)
+        if target_host and vm_id in target_host.allocated_vms:
+            return False
+
         success = self.allocation_manager.migrate_vm(
             vm_id, target_host_id, step_index=self.current_step, reason=reason
         )
@@ -172,11 +177,13 @@ class DataCenterSimulator:
         step_kwh = (power_w * self.time_step_hours) / 1000.0
         self.cumulative_energy_kwh += step_kwh
 
-        # 3. SLA Violations (hosts exceeding 100% capacity)
+        # 3. SLA Violations (hosts exceeding 100% CPU or memory capacity)
         oversubscribed = self.cluster.get_oversubscribed_hosts()
         sla_violation_count = len(oversubscribed)
         sla_violation_mag = sum(
-            max(0.0, h.get_current_cpu_utilization() - 1.0) for h in oversubscribed
+            max(0.0, h.get_current_cpu_utilization() - 1.0)
+            + max(0.0, h.get_current_memory_utilization() - 1.0)
+            for h in oversubscribed
         )
 
         metrics = StepMetrics(

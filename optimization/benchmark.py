@@ -22,7 +22,7 @@ import pandas as pd
 
 from backend.app.core.config import settings
 from ml.data.specpower_loader import ServerPowerProfile, load_all_specpower_profiles
-from ml.forecasting.data import load_or_create_forecasting_dataset
+from ml.forecasting.data import DEFAULT_FEATURE_COLS, load_or_create_forecasting_dataset
 from ml.forecasting.models import BaseForecaster
 from optimization.algorithms.base import BaseOptimizer
 from optimization.algorithms.bfd import BFDOptimizer
@@ -143,28 +143,57 @@ class OptimizationBenchmarkHarness:
             )
             vm_instances.append(vm)
 
-        # Build chronological step trace for selected VMs
+        # Build chronological step trace and ML quantile forecasts for selected VMs
         steps = sorted(self.telemetry_df["step_index"].unique())[: self.simulation_steps]
         step_loads: list[dict[str, float]] = []
+        step_forecasts: list[dict[str, Any]] = []
 
         for s in steps:
             sub = self.telemetry_df[
                 (self.telemetry_df["step_index"] == s)
                 & (self.telemetry_df["vm_id"].isin(selected_vms))
-            ]
+            ].copy()
             load_dict: dict[str, float] = {}
             for _, row in sub.iterrows():
                 # Normalized CPU utilization in [0.0, 1.0]
                 u_norm = min(1.0, max(0.01, float(row["avg_cpu"]) / 100.0))
                 load_dict[row["vm_id"]] = u_norm
 
-            # Guard against missing VMs in step by using last known or 0.10
+            # Guard against missing VMs in step by using last known or 0.15
             for v_id in selected_vms:
                 if v_id not in load_dict:
                     load_dict[v_id] = 0.15
             step_loads.append(load_dict)
 
-        return vm_instances, step_loads
+            # Generate genuine ML-forecasted P50 and P90 quantiles
+            p50_dict: dict[str, float] = {}
+            p90_dict: dict[str, float] = {}
+            p10_dict: dict[str, float] = {}
+
+            if self.forecaster is not None and not sub.empty:
+                X_step = sub[DEFAULT_FEATURE_COLS].copy()
+                for c in DEFAULT_FEATURE_COLS:
+                    if "lag" in c or "roll" in c or "delta" in c:
+                        X_step[c] = X_step[c].fillna(X_step["avg_cpu"])
+                q_preds = self.forecaster.predict_quantiles(X_step)
+
+                for i, row in sub.reset_index(drop=True).iterrows():
+                    v_id = row["vm_id"]
+                    p50_dict[v_id] = min(1.0, max(0.01, float(q_preds["p50"][i]) / 100.0))
+                    p90_dict[v_id] = min(1.0, max(0.01, float(q_preds["p90"][i]) / 100.0))
+                    p10_dict[v_id] = min(1.0, max(0.01, float(q_preds["p10"][i]) / 100.0))
+
+            # Fallback for any VMs missing in sub
+            for v_id in selected_vms:
+                if v_id not in p50_dict:
+                    base_u = load_dict[v_id]
+                    p50_dict[v_id] = base_u
+                    p90_dict[v_id] = min(1.0, base_u * 1.25)
+                    p10_dict[v_id] = max(0.01, base_u * 0.85)
+
+            step_forecasts.append({"p10": p10_dict, "p50": p50_dict, "p90": p90_dict})
+
+        return vm_instances, step_loads, step_forecasts
 
     def _create_initial_cluster(
         self,
@@ -211,7 +240,7 @@ class OptimizationBenchmarkHarness:
             Dictionary containing KPIs, time series, and summary comparisons.
         """
         logger.info("Initializing identical experimental workload and initial cluster state...")
-        vm_templates, step_workload_traces = self._build_initial_workload()
+        vm_templates, step_workload_traces, step_forecasts = self._build_initial_workload()
 
         if algorithms is None:
             algorithms = [
@@ -258,12 +287,11 @@ class OptimizationBenchmarkHarness:
 
             # 2. Simulation execution across all identical time steps
             for step_idx, loads in enumerate(step_workload_traces):
-                # Workload context with zero-leakage P50/P90 derived estimates
-                p50_context = dict(loads)
-                p90_context = {k: min(1.0, v * 1.25) for k, v in loads.items()}
+                # Workload context with genuine ML-forecasted P50 and P90 estimates
+                fcasts = step_forecasts[step_idx]
                 context = {
                     "step_index": step_idx,
-                    "forecasts": {"p50": p50_context, "p90": p90_context},
+                    "forecasts": fcasts,
                 }
 
                 # Optimization step

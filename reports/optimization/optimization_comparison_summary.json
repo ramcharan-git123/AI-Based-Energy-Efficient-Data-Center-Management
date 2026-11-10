@@ -48,8 +48,8 @@
       "peak_cpu_utilization": 0.1353,
       "migration_count": 97,
       "transition_count": 7,
-      "mean_execution_time_ms": 0.1404,
-      "total_execution_time_ms": 4.21,
+      "mean_execution_time_ms": 0.1442,
+      "total_execution_time_ms": 4.32,
       "scalarized_fitness": 0.476068,
       "metadata": {
         "wall_clock_time_sec": 0.01,
@@ -69,11 +69,11 @@
       "peak_cpu_utilization": 0.1353,
       "migration_count": 97,
       "transition_count": 7,
-      "mean_execution_time_ms": 0.2413,
-      "total_execution_time_ms": 7.24,
+      "mean_execution_time_ms": 0.2768,
+      "total_execution_time_ms": 8.3,
       "scalarized_fitness": 0.476068,
       "metadata": {
-        "wall_clock_time_sec": 0.01,
+        "wall_clock_time_sec": 0.02,
         "transition_energy_kwh": 0.0083,
         "migration_energy_kwh": 0.0485
       }
@@ -90,8 +90,8 @@
       "peak_cpu_utilization": 0.2661,
       "migration_count": 11,
       "transition_count": 18,
-      "mean_execution_time_ms": 0.0135,
-      "total_execution_time_ms": 0.4,
+      "mean_execution_time_ms": 0.0189,
+      "total_execution_time_ms": 0.57,
       "scalarized_fitness": 0.166036,
       "metadata": {
         "wall_clock_time_sec": 0.0,
@@ -101,23 +101,23 @@
     },
     "Predictive Energy-Aware (Proposed)": {
       "algorithm_name": "Predictive Energy-Aware (Proposed)",
-      "total_energy_kwh": 2.0401,
-      "energy_reduction_pct": 62.04,
+      "total_energy_kwh": 2.686,
+      "energy_reduction_pct": 50.02,
       "sla_violation_count": 0,
       "sla_violation_magnitude": 0.0,
-      "active_hosts_mean": 4.87,
+      "active_hosts_mean": 7.0,
       "active_hosts_peak": 7,
-      "mean_cpu_utilization": 0.1461,
-      "peak_cpu_utilization": 0.1748,
-      "migration_count": 25,
-      "transition_count": 17,
-      "mean_execution_time_ms": 0.0598,
-      "total_execution_time_ms": 1.79,
-      "scalarized_fitness": 0.236604,
+      "mean_cpu_utilization": 0.1392,
+      "peak_cpu_utilization": 0.1623,
+      "migration_count": 21,
+      "transition_count": 13,
+      "mean_execution_time_ms": 0.0862,
+      "total_execution_time_ms": 2.59,
+      "scalarized_fitness": 0.24944,
       "metadata": {
-        "wall_clock_time_sec": 0.0,
-        "transition_energy_kwh": 0.009,
-        "migration_energy_kwh": 0.0125
+        "wall_clock_time_sec": 0.01,
+        "transition_energy_kwh": 0.001,
+        "migration_energy_kwh": 0.0105
       }
     }
   }
