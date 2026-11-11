@@ -6,11 +6,13 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.6-3178C6.svg)](https://www.typescriptlang.org/)
 [![Vite](https://img.shields.io/badge/Vite-6.0-646CFF.svg)](https://vitejs.dev/)
 [![Ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://docs.astral.sh/ruff/)
-[![Tests Passing](https://img.shields.io/badge/tests-103%2F103%20passing-brightgreen.svg)](tests/)
+[![Tests Passing](https://img.shields.io/badge/tests-113%2F113%20passing-brightgreen.svg)](tests/)
 
-> **Phase 1 Research Focus:**  
-> **Uncertainty-Aware, Anomaly-Informed Multi-Objective Optimization for Energy-Efficient Data Centers**  
-> An end-to-end framework combining non-parametric probabilistic machine learning forecasts ($P_{10}, P_{50}, P_{90}$) with calibrated non-linear server power curves from SPECpower_ssj2008 benchmarks to achieve proactive, energy-efficient virtual machine consolidation and power management.
+> **Operational System Objective:**  
+> **AI-Based Physical Server Consolidation & Energy Optimization**  
+> Predict the minimum number of physical servers required to handle an incoming VM workload using calibrated probabilistic ML models ($P_{10}, P_{50}, P_{90}$), pack virtual machines onto active servers under CPU/RAM/SLA limits, and switch unneeded empty hosts **OFF (`0.0 W`)** along empirical SPECpower_ssj2008 curves.  
+>
+> **Unified User Workflow:** `INPUT → AI PREDICTION → SERVER CONSOLIDATION → ENERGY CALCULATION → RESULTS`
 
 ---
 
@@ -45,12 +47,13 @@
 ```text
 ├── backend/                  # RESTful API service orchestration
 │   └── app/
-│       ├── api/              # API route definitions (/api/v1/dashboard/*)
+│       ├── api/v1/           # Consolidation (/api/v1/consolidation/*) & archive routes
 │       ├── core/             # Central configuration, structured logging, CORS
-│       ├── schemas/          # Pydantic v2 serialization models
-│       └── services/         # Application service layer & caching
+│       ├── schemas/          # Pydantic v2 request/response schemas
+│       └── services/         # ConsolidationEngine & archive service layer
 ├── configs/                  # Centralized configuration profiles (base.yaml)
-├── documentation/            # Complete research papers and technical specifications
+├── documentation/            # Migration plan, research papers, and technical specifications
+│   ├── consolidation_migration_plan.md # Unified server consolidation architecture & audit
 │   ├── research_paper.md     # Full academic research paper (23 sections)
 │   ├── methodology.md        # Mathematical formulation & optimization equations
 │   ├── experimental_results.md # Comprehensive cross-module results & comparisons
@@ -60,16 +63,17 @@
 │   ├── forecasting_guide.md  # Probabilistic forecasting & uncertainty calibration
 │   ├── optimization_guide.md # Multi-objective optimization & benchmark details
 │   └── simulator_guide.md    # Discrete-event simulation engine architecture
-├── frontend/                 # Interactive research dashboard (React 18 + TS + Vite)
-│   ├── src/                  # React views, components, and API client
+├── frontend/                 # Unified Server Consolidation SPA (React 18 + TS + Vite)
+│   ├── src/                  # InputConsole, ResultsPanel, Header & API client
 │   └── dist/                 # Compiled production assets served directly by FastAPI
 ├── ml/                       # Machine learning & data engineering components
 │   ├── data/                 # Streaming read-only loaders (Azure 2019, Azure 2020, SPECpower)
 │   ├── evaluation/           # Scoring metrics (Pinball loss, PICP, MPIW, MAE, RMSE)
 │   ├── forecasting/          # Quantile gradient boosting (QuantileXGBoost) & trainers
 │   └── preprocessing/        # Leakage-free temporal rolling windows & lag features
-├── optimization/             # VM placement algorithms & multi-objective benchmark harness
+├── optimization/             # ConsolidationEngine, VM placement algorithms & benchmark harness
 │   ├── algorithms/           # Static, FFD, BFD, Threshold, and Proposed Optimizer
+│   ├── consolidation_engine.py # Unified AI-based physical server consolidation orchestrator
 │   └── benchmark.py          # Automated evaluation harness for identical initial conditions
 ├── reports/                  # Generated benchmark summaries, audit reports, and figures
 │   ├── experiments/          # Module 8 advanced stress-test results and 300-DPI plots
@@ -82,7 +86,7 @@
 │   ├── allocation/           # Placement executors & capacity invariant guards
 │   ├── energy/               # SPECpower-calibrated server power & state transition models
 │   └── models/               # PhysicalHost, DataCenterCluster, and VirtualMachine models
-├── tests/                    # Automated test suite (103/103 tests passing)
+├── tests/                    # Automated test suite (113/113 tests passing)
 │   ├── unit/                 # Unit tests for mathematics, simulators, and ML models
 │   └── integration/          # Integration tests for datasets, APIs, and workflows
 ├── pyproject.toml            # Build, test (pytest), and linting (ruff) configuration
@@ -165,15 +169,14 @@ This regenerates all machine-readable records in `reports/experiments/advanced_e
 
 ---
 
-## 6. Dashboard Sections
+## 6. Unified Server Consolidation Workflow
 
-The interactive dashboard at [http://127.0.0.1:8000](http://127.0.0.1:8000) provides 6 comprehensive views:
-1. **Executive Overview:** High-level KPIs, audited 50.02% energy reduction vs. static baseline, cluster power metrics, and hardware specifications.
-2. **Workload Forecasting Engine:** Multi-horizon forecast view ($h=1, 3, 6$), actual vs. predicted telemetry, empirical $P_{10}/P_{50}/P_{90}$ uncertainty bands, and error residual distributions.
-3. **SPECpower Server Energy Analysis:** Measured power load curve for the Dell PowerEdge R640, ssj_ops/Watt efficiency curve (peaking at 70% load), power states, and timeline.
-4. **Optimization Benchmarks:** Audited 5-algorithm comparative table, Pareto energy vs. SLA scatter plot, migration counts, and multi-objective fitness scores.
-5. **Virtual Data Center Simulation:** Interactive 20-host cluster topology grid, real-time CPU/RAM utilization gauges, per-host VM inspector, and state transition logs.
-6. **Datasets & Integrity:** Dataset inspection for Track A (Azure 2020), Track B (Azure 2019), and Track C (SPECpower), track separation guarantees, and simulation disclaimers.
+Opening [http://127.0.0.1:8000](http://127.0.0.1:8000) launches directly into the single unified consolidation pipeline:
+
+1. **Physical Infrastructure & SPECpower Selection:** Configure server count, CPU cores, RAM capacity, and any verified SPECpower hardware profile (defaults to Dell Inc. PowerEdge R640: 56 cores, 55.0 W idle, 469.0 W peak) with optional custom wattage overrides.
+2. **Incoming VM Workload (`Manual` or `Historical Azure 2019 Trace`):** Enter custom VMs (vCPU, RAM, current CPU%, optional chronological CPU history) or stream a bounded trace slice from any Azure 2019 partition via `/api/v1/consolidation/azure-preview`.
+3. **Zero-Fabrication AI Prediction vs. Deterministic Fallback:** When `>= 7` chronological CPU readings are available, trained `XGBoost` and `QuantileXGBoost` models predict future load ($P_{10}, P_{50}, P_{90}$). For snapshot-only inputs with `< 7` readings, missing lag/rolling features are reported transparently without synthetic fabrication and deterministic evaluation executes instead.
+4. **Server Consolidation & OFF-State Energy Savings:** Clicking **`RUN OPTIMIZATION`** packs all VMs onto the minimum required active physical servers under CPU, strict RAM, $P_{90}$ headroom, and migration limits, transitions empty servers to `OFF` (`0.0 W`), and visualizes the ON/OFF server map, predicted CPU trajectory, baseline vs. consolidated power comparison, and VM allocation table. (Phase 1 research benchmarks remain inspectable via the secondary **Research Archives** modal.)
 
 ---
 

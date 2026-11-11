@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from backend.app.api.v1.consolidation import router as consolidation_router
 from backend.app.api.v1.dashboard import router as dashboard_router
 from backend.app.core.config import settings
 from backend.app.core.exceptions import DataCenterException, DatasetNotFoundError
@@ -16,8 +17,8 @@ logger = get_logger("api")
 
 app = FastAPI(
     title="AI-Based Energy-Efficient Data Center Management API",
-    description="Backend API for research simulation, energy-efficient VM allocation, and benchmarking (Phase 1).",
-    version="0.1.0",
+    description="Unified AI-Based Physical Server Consolidation and Energy Optimization API.",
+    version="0.2.0",
     docs_url="/docs",
     redoc_url="/redoc",
 )
@@ -32,6 +33,7 @@ app.add_middleware(
 )
 
 # Mount API Routers
+app.include_router(consolidation_router, prefix="/api/v1")
 app.include_router(dashboard_router, prefix="/api/v1")
 
 # Mount Static UI Distribution if built

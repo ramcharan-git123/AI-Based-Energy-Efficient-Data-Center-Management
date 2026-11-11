@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 import pandas as pd
 
+from backend.app.core.exceptions import HostStateTransitionError
 from ml.data.specpower_loader import ServerPowerProfile
 from simulation.allocation.manager import AllocationManager
 from simulation.energy.power_models import HostPowerState
@@ -131,14 +132,23 @@ class DataCenterSimulator:
     ) -> tuple[float, float]:
         """Transition host power state and record transition overhead."""
         host = self.cluster.get_host(host_id)
+        prev_state = host.state
+
+        if target_state == HostPowerState.OFF and host.allocated_vms:
+            raise HostStateTransitionError(
+                f"Cannot switch OFF host '{host_id}' while {len(host.allocated_vms)} VMs remain hosted.",
+                details={"host_id": host_id, "vm_count": len(host.allocated_vms)},
+            )
+
         latency, energy_joules = host.transition_to(target_state)
+        if target_state != prev_state:
+            self.total_transitions_count += 1
 
         if energy_joules > 0.0:
             # 1 kWh = 3,600,000 Joules
             trans_kwh = energy_joules / 3600000.0
             self.cumulative_transition_energy_kwh += trans_kwh
             self.cumulative_energy_kwh += trans_kwh
-            self.total_transitions_count += 1
             return latency, trans_kwh
 
         return latency, 0.0

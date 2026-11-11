@@ -11,6 +11,7 @@ from typing import Any
 from optimization.models import OptimizationPlan
 from optimization.multi_objective import MultiObjectiveEvaluator
 from simulation.core import DataCenterSimulator
+from simulation.energy.power_models import HostPowerState
 from simulation.models.cluster import DataCenterCluster
 from simulation.models.vm import VirtualMachine
 
@@ -56,9 +57,17 @@ class BaseOptimizer(ABC):
     ) -> None:
         """Apply an OptimizationPlan to the simulation engine.
 
-        Executes transitions and migrations, recording energy and latency overheads.
+        Executes wake-ups first, then migrations, and only powers down empty hosts.
         """
-        # 1. Execute migrations
+        # 1. Execute wake-up transitions first so destination hosts are ACTIVE before migrations
+        for transition in plan.transitions:
+            if transition.target_state == HostPowerState.ACTIVE:
+                simulator.transition_host(
+                    host_id=transition.host_id,
+                    target_state=transition.target_state,
+                )
+
+        # 2. Execute migrations
         for action in plan.migrations:
             simulator.migrate_vm(
                 vm_id=action.vm_id,
@@ -66,8 +75,22 @@ class BaseOptimizer(ABC):
                 reason=action.reason,
             )
 
-        # 2. Execute power state transitions (e.g. putting empty hosts to STANDBY)
+        # 3. Execute power-down transitions only when host has zero remaining VMs
         for transition in plan.transitions:
+            if transition.target_state == HostPowerState.ACTIVE:
+                continue
+            host = simulator.cluster.get_host(transition.host_id)
+            if (
+                transition.target_state in (HostPowerState.STANDBY, HostPowerState.OFF)
+                and host.allocated_vms
+            ):
+                logger.warning(
+                    "Skipping %s transition on non-empty host '%s' (%d VMs remaining).",
+                    transition.target_state.value,
+                    transition.host_id,
+                    len(host.allocated_vms),
+                )
+                continue
             simulator.transition_host(
                 host_id=transition.host_id,
                 target_state=transition.target_state,

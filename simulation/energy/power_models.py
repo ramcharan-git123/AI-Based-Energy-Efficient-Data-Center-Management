@@ -147,10 +147,19 @@ def calculate_state_transition_penalty(
         energy = latency * p_max  # e.g., 60 * 220 = 13,200 Joules
         return latency, energy
 
-    # Active -> Standby: Flush buffers, suspend state (5s at idle power P_idle)
-    if from_state == HostPowerState.ACTIVE and to_state == HostPowerState.STANDBY:
+    # Active -> Standby or Active -> Off: Flush buffers, suspend/shutdown (5s at idle power P_idle)
+    if from_state == HostPowerState.ACTIVE and to_state in (
+        HostPowerState.STANDBY,
+        HostPowerState.OFF,
+    ):
         latency = 5.0
         energy = latency * p_idle  # e.g., 5 * 80.5 = 402.5 Joules
+        return latency, energy
+
+    # Off -> Active: Cold boot / wake cycle (60s at full peak power P_max)
+    if from_state == HostPowerState.OFF and to_state == HostPowerState.ACTIVE:
+        latency = 60.0
+        energy = latency * p_max
         return latency, energy
 
     # Active <-> Low-Power: Fast C-state transition
@@ -161,5 +170,5 @@ def calculate_state_transition_penalty(
         energy = latency * p_idle
         return latency, energy
 
-    # Standby -> Off or Low-power transitions
+    # Standby -> Off or other low-power transitions
     return 1.0, 0.0

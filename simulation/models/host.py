@@ -31,6 +31,7 @@ class HostServer:
     p_max_watts: float = 220.0
     p_standby_watts: float = 9.5
     p_low_watts: float = 12.0
+    cpu_overcommit_ratio: float = 1.0
 
     # VM mapping: vm_id -> VirtualMachine
     allocated_vms: dict[str, VirtualMachine] = field(default_factory=dict)
@@ -48,7 +49,12 @@ class HostServer:
         if self.state in (HostPowerState.OFF, HostPowerState.STANDBY):
             return False
 
-        available_cpu = self.cpu_capacity - self.get_cpu_allocated()
+        # Never allocate a single VM larger than physical cores or physical memory
+        if vm.requested_cpu > self.cpu_capacity + 1e-7:
+            return False
+
+        effective_cpu_cap = self.cpu_capacity * max(1.0, self.cpu_overcommit_ratio)
+        available_cpu = effective_cpu_cap - self.get_cpu_allocated()
         available_mem = self.memory_capacity - self.get_memory_allocated()
 
         return (vm.requested_cpu <= available_cpu + 1e-7) and (
