@@ -32,10 +32,14 @@ class DatasetFilesConfig(BaseModel):
 
 class PowerModelConfig(BaseModel):
     type: str = "specpower_empirical"
-    reference_hardware: str = "Dell PowerEdge R640 (Intel Xeon Platinum 8180)"
-    p_idle_watts: float = Field(default=80.5, ge=0.0)
-    p_max_watts: float = Field(default=220.0, ge=0.0)
+    # MEASURED from SPECpower_ssj2008 CSV row 181
+    reference_hardware: str = "Dell Inc. PowerEdge R640 (Intel Xeon Platinum 8180 2.50 GHz)"
+    p_idle_watts: float = Field(default=55.0, ge=0.0)
+    p_max_watts: float = Field(default=469.0, ge=0.0)
+    # SIMULATION ASSUMPTIONS (not measured by SPECpower_ssj2008; configurable)
     p_standby_watts: float = Field(default=9.5, ge=0.0)
+    p_low_watts: float = Field(default=12.0, ge=0.0)
+    migration_energy_kwh: float = Field(default=0.0005, ge=0.0)
 
     def model_post_init(self, __context: Any) -> None:
         if self.p_idle_watts > self.p_max_watts:
@@ -50,9 +54,16 @@ class PowerModelConfig(BaseModel):
 
 class TransitionConfig(BaseModel):
     active_to_standby_latency_sec: float = Field(default=5.0, ge=0.0)
-    active_to_standby_energy_joules: float = Field(default=402.5, ge=0.0)
+    active_to_standby_energy_joules: float = Field(default=275.0, ge=0.0)
     standby_to_active_latency_sec: float = Field(default=60.0, ge=0.0)
-    standby_to_active_energy_joules: float = Field(default=13200.0, ge=0.0)
+    standby_to_active_energy_joules: float = Field(default=28140.0, ge=0.0)
+
+
+class SLAConfig(BaseModel):
+    max_utilization_threshold: float = Field(default=1.0, gt=0.0)
+    cpu_overcommit_ratio: float = Field(default=1.5, ge=1.0)
+    memory_overcommit_ratio: float = Field(default=1.0, ge=1.0, le=1.0)
+    oversubscription_penalty_weight: float = Field(default=1.0, ge=0.0)
 
 
 class SimulationConfig(BaseModel):
@@ -60,6 +71,7 @@ class SimulationConfig(BaseModel):
     default_cluster_size: int = Field(default=50, gt=0)
     power_model: PowerModelConfig = Field(default_factory=PowerModelConfig)
     transitions: TransitionConfig = Field(default_factory=TransitionConfig)
+    sla: SLAConfig = Field(default_factory=SLAConfig)
 
 
 class LoggingConfig(BaseModel):

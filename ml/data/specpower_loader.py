@@ -7,10 +7,45 @@ server power parameters.
 """
 
 import csv
+import logging
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
 from backend.app.core.exceptions import DatasetCorruptionError, DatasetNotFoundError
+
+logger = logging.getLogger(__name__)
+
+# Single source of truth: Verified SPECpower_ssj2008 CSV row 181
+# Dell Inc. PowerEdge R640 (Intel Xeon Platinum 8180 2.50 GHz, 56 cores, 2 chips, 192 GB RAM)
+VERIFIED_R640_ACTIVE_IDLE_WATTS: float = 55.0
+VERIFIED_R640_PEAK_WATTS: float = 469.0
+VERIFIED_R640_LOAD_WATTS: dict[int, float] = {
+    10: 125.0,
+    20: 151.0,
+    30: 176.0,
+    40: 202.0,
+    50: 232.0,
+    60: 261.0,
+    70: 301.0,
+    80: 357.0,
+    90: 421.0,
+    100: 469.0,
+}
+VERIFIED_R640_SSJ_OPS: dict[int, float] = {
+    10: 576228.0,
+    20: 1152194.0,
+    30: 1726819.0,
+    40: 2306128.0,
+    50: 2880104.0,
+    60: 3457215.0,
+    70: 4030117.0,
+    80: 4606024.0,
+    90: 5185496.0,
+    100: 5759890.0,
+}
+
+_DECIMAL_COMMA_RE = re.compile(r"^-?\d+,\d{1,2}$")
 
 
 @dataclass(frozen=True)
@@ -58,9 +93,16 @@ class ServerPowerProfile:
 
 
 def _safe_float(val: str, default: float = 0.0) -> float:
+    """Parse numeric strings handling both thousands commas ('1,234.5') and decimal commas ('83,2')."""
     try:
-        clean = val.replace(",", "").strip()
-        return float(clean) if clean else default
+        clean = val.strip()
+        if not clean:
+            return default
+        if _DECIMAL_COMMA_RE.match(clean):
+            clean = clean.replace(",", ".")
+        else:
+            clean = clean.replace(",", "")
+        return float(clean)
     except (ValueError, TypeError):
         return default
 
@@ -113,8 +155,16 @@ def load_all_specpower_profiles(csv_path: Path) -> list[ServerPowerProfile]:
                 active_idle = _safe_float(get_col(row, "Average watts @ active idle"))
                 p100 = _safe_float(get_col(row, "Average watts @ 100% of target load"))
 
-                # Invariant: Benchmark must record positive idle and peak power
-                if active_idle <= 0.0 or p100 <= 0.0:
+                # Physical validity invariant: positive idle/peak and peak must exceed idle
+                # (rejects corrupted raw CSV entries such as DEPO Race X340H: 832W idle > 131W peak)
+                if active_idle <= 0.0 or p100 <= 0.0 or active_idle >= p100:
+                    logger.warning(
+                        "Skipping physically invalid SPECpower row: vendor=%s system=%s idle=%s p100=%s",
+                        vendor,
+                        system,
+                        active_idle,
+                        p100,
+                    )
                     continue
 
                 load_watts = {}
@@ -177,4 +227,30 @@ def get_server_power_profile(csv_path: Path, system_substring: str) -> ServerPow
             "query": system_substring,
             "total_profiles_available": len(profiles),
         },
+    )
+
+
+def get_reference_r640_profile(csv_path: Path | None = None) -> ServerPowerProfile:
+    """Return the single canonical Dell PowerEdge R640 SPECpower profile (55W idle / 469W peak).
+
+    Loads directly from the verified SPECpower CSV when available; falls back to the
+    exact same CSV row-181 measurements only if the raw dataset file is unavailable
+    (e.g., isolated unit test environments).
+    """
+    if csv_path is not None and csv_path.exists():
+        profile = get_server_power_profile(csv_path, "PowerEdge R640")
+        return profile
+
+    return ServerPowerProfile(
+        vendor="Dell Inc.",
+        system_name="PowerEdge R640",
+        benchmark_result="11542",
+        processor_name="Intel Xeon Platinum 8180 2.50 GHz",
+        processor_mhz=2500.0,
+        total_cores=56,
+        total_chips=2,
+        threads_per_core=2,
+        active_idle_watts=VERIFIED_R640_ACTIVE_IDLE_WATTS,
+        load_watts=dict(VERIFIED_R640_LOAD_WATTS),
+        ssj_ops=dict(VERIFIED_R640_SSJ_OPS),
     )

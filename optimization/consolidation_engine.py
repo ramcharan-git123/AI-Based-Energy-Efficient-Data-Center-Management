@@ -797,21 +797,21 @@ class ConsolidationEngine:
 
         def _incremental_watts(hid: str, add_cores: float) -> float:
             host = cluster.hosts[hid]
-            u_before = min(1.0, host_safe_cpu[hid] / host.cpu_capacity)
-            u_after = min(1.0, (host_safe_cpu[hid] + add_cores) / host.cpu_capacity)
+            u_before = min(1.0, max(0.0, host_safe_cpu[hid] / host.cpu_capacity))
+            u_after = min(1.0, max(0.0, (host_safe_cpu[hid] + add_cores) / host.cpu_capacity))
             w_before = calculate_host_power(
-                u_before,
                 state=HostPowerState.ACTIVE,
-                power_profile=host.power_profile,
+                cpu_utilization=u_before,
                 p_idle=host.p_idle_watts,
                 p_max=host.p_max_watts,
+                power_profile=host.power_profile,
             )
             w_after = calculate_host_power(
-                u_after,
                 state=HostPowerState.ACTIVE,
-                power_profile=host.power_profile,
+                cpu_utilization=u_after,
                 p_idle=host.p_idle_watts,
                 p_max=host.p_max_watts,
+                power_profile=host.power_profile,
             )
             return max(0.0, w_after - w_before)
 
@@ -890,6 +890,10 @@ class ConsolidationEngine:
                                 reason="proactive_wakeup_overload_relief",
                             )
                         )
+                        if sim.enforce_startup_latency:
+                            # Host enters STARTING and will become ACTIVE on the next step
+                            planned_state[dst_hid] = HostPowerState.STARTING
+                            continue
                         planned_state[dst_hid] = HostPowerState.ACTIVE
                     spec = spec_map[vid]
                     vm_cpu = self._vm_safe_cores(spec, step_forecasts[vid])
@@ -992,9 +996,9 @@ class ConsolidationEngine:
                         )
                         migrations_budget -= 1
 
-        # Phase 3: Switch OFF / STANDBY every host with zero hosted VMs
+        # Phase 3: Switch OFF / STANDBY every ACTIVE host with zero hosted VMs (never STARTING hosts)
         for hid, vids in host_vms.items():
-            if len(vids) == 0 and planned_state[hid] != inactive_target:
+            if len(vids) == 0 and planned_state[hid] == HostPowerState.ACTIVE:
                 transitions.append(
                     HostTransitionAction(
                         host_id=hid,

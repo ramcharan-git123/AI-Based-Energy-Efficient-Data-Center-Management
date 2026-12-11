@@ -62,11 +62,12 @@ def test_dataset_loaders_and_isolation() -> None:
     assert len(cpu_chunks) > 0
     df_2019_sample = cpu_chunks[0]
 
-    # Track C: SPECpower
+    # Track C: SPECpower (1,158 physically valid profiles after rejecting corrupted DEPO Race X340H)
     specpower_path = settings.get_dataset_file("specpower_results")
     assert specpower_path.exists(), f"Track C file missing: {specpower_path}"
     specpower_profiles = load_all_specpower_profiles(specpower_path)
-    assert len(specpower_profiles) == 1159, f"Expected 1,159 profiles, found {len(specpower_profiles)}"
+    assert len(specpower_profiles) == 1158, f"Expected 1,158 valid profiles, found {len(specpower_profiles)}"
+    assert all(p.active_idle_watts < p.load_watts[100] for p in specpower_profiles)
 
     # Strict isolation check: Azure 2019 VM IDs vs Azure 2020 VM IDs
     vms_2020_ids = set(df_2020_sample["vmId"].astype(str))

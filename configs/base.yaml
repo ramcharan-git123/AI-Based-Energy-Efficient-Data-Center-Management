@@ -20,19 +20,25 @@ simulation:
   time_step_seconds: 300 # Standard 5-minute trace interval
   default_cluster_size: 50
   power_model:
-    type: "specpower_empirical" # or "linear"
-    # Grounded SPECpower benchmark reference (Dell PowerEdge profile)
-    reference_hardware: "Dell PowerEdge R640 (Intel Xeon Platinum 8180)"
-    p_idle_watts: 80.5
-    p_max_watts: 220.0
-    p_standby_watts: 9.5
+    type: "specpower_empirical" # 11-point piecewise linear SPECpower curve when profile attached
+    # MEASURED from SPECpower_ssj2008 CSV row 181 (Dell Inc. PowerEdge R640, 56 cores, 192 GB RAM)
+    reference_hardware: "Dell Inc. PowerEdge R640 (Intel Xeon Platinum 8180 2.50 GHz)"
+    p_idle_watts: 55.0 # MEASURED (SPECpower Active Idle)
+    p_max_watts: 469.0 # MEASURED (SPECpower 100% target load)
+    # SIMULATION ASSUMPTIONS (not measured by SPECpower_ssj2008; configurable for sensitivity analysis)
+    p_standby_watts: 9.5 # ASSUMPTION: ACPI S3 standby power
+    p_low_watts: 12.0 # ASSUMPTION: Deep C-state / low-power mode
+    migration_energy_kwh: 0.0005 # ASSUMPTION: ~1.8 kJ per live VM migration (configurable)
   transitions:
+    # SIMULATION ASSUMPTIONS (configurable; latency modeled explicitly without energy double-counting)
     active_to_standby_latency_sec: 5.0
-    active_to_standby_energy_joules: 402.5 # 5s * 80.5W
+    active_to_standby_energy_joules: 275.0 # 5s * 55.0W active idle
     standby_to_active_latency_sec: 60.0
-    standby_to_active_energy_joules: 13200.0 # 60s * 220W boot power
+    standby_to_active_energy_joules: 28140.0 # 60s * 469.0W boot power
   sla:
-    max_utilization_threshold: 1.0 # 100% capacity invariant
+    max_utilization_threshold: 1.0 # 100% physical CPU / RAM capacity invariant
+    cpu_overcommit_ratio: 1.5 # Explicit CPU overcommit policy (1.5x vCPU:pCPU)
+    memory_overcommit_ratio: 1.0 # Strict zero RAM overcommit invariant
     oversubscription_penalty_weight: 1.0
 
 optimization_p1:

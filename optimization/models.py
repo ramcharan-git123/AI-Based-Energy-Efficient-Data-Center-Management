@@ -92,4 +92,8 @@ class OptimizationMetrics:
     mean_execution_time_ms: float
     total_execution_time_ms: float
     scalarized_fitness: float
+    cpu_sla_violation_count: int = 0
+    ram_sla_violation_count: int = 0
+    cpu_sla_violation_magnitude: float = 0.0
+    ram_sla_violation_magnitude: float = 0.0
     metadata: dict[str, Any] = field(default_factory=dict)

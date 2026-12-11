@@ -1,0 +1,72 @@
+{
+  "provenance": {
+    "execution_timestamp_utc": "2026-12-11T07:55:28.140690+00:00",
+    "source_script": "scripts/run_phase2_integrity_baselines.py",
+    "git_commit_hash": "e7fdc02c001837f612f43b5bf9653c96838572e6",
+    "random_seed": 42,
+    "dataset_partitions_used": [
+      "trace_data_vm_cpu_readings_vm_cpu_readings-file-1-of-195.csv.gz",
+      "trace_data_vm_cpu_readings_vm_cpu_readings-file-2-of-195.csv.gz",
+      "trace_data_vm_cpu_readings_vm_cpu_readings-file-3-of-195.csv.gz"
+    ],
+    "partition_coverage_note": "Uses 3 of 195 total Azure 2019 CPU reading partitions (all locally available partitions; does NOT represent the full 30-day 195-partition trace).",
+    "vmtable_source": "trace_data_vmtable_vmtable.csv.gz"
+  },
+  "hardware_power_profile": {
+    "system": "Dell Inc. PowerEdge R640",
+    "processor": "Intel Xeon Platinum 8180 2.50 GHz",
+    "cores": 56,
+    "active_idle_watts_measured": 55.0,
+    "peak_100_watts_measured": 469.0,
+    "load_watts_measured": {
+      "10": 125.0,
+      "20": 151.0,
+      "30": 176.0,
+      "40": 202.0,
+      "50": 232.0,
+      "60": 261.0,
+      "70": 301.0,
+      "80": 357.0,
+      "90": 421.0,
+      "100": 469.0
+    },
+    "standby_watts_assumption": 9.5,
+    "startup_latency_sec_assumption": 60.0,
+    "shutdown_latency_sec_assumption": 5.0,
+    "migration_energy_kwh_assumption": 0.0005
+  },
+  "sla_configuration": {
+    "cpu_overcommit_ratio": 1.5,
+    "memory_overcommit_ratio": 1.0
+  },
+  "integrity_checks": {
+    "vm_conservation_verified": true,
+    "starting_state_blocked_allocation": true,
+    "became_active_after_boot_step": true,
+    "energy_component_sum_kwh": 0.2052,
+    "total_energy_kwh": 0.2052,
+    "cpu_sla_violations_detected": true,
+    "ram_sla_violations_zero": true
+  },
+  "simulation_summary": {
+    "total_steps": 3,
+    "simulated_duration_hours": 0.25,
+    "total_energy_kwh": 0.2052,
+    "running_energy_kwh": 0.1968,
+    "transition_energy_kwh": 0.0079,
+    "migration_energy_kwh": 0.0005,
+    "mean_power_watts": 929.08,
+    "peak_power_watts": 1134.25,
+    "mean_cpu_utilization": 0.55,
+    "total_sla_violations": 1,
+    "total_cpu_sla_violations": 1,
+    "total_ram_sla_violations": 0,
+    "total_sla_violation_magnitude": 0.2,
+    "total_cpu_sla_violation_magnitude": 0.2,
+    "total_ram_sla_violation_magnitude": 0.0,
+    "total_successful_allocations": 6,
+    "total_failed_allocations": 0,
+    "total_successful_migrations": 1,
+    "total_state_transitions": 2
+  }
+}
