@@ -36,6 +36,43 @@ class SplitBoundaries:
         }
 
 
+@dataclass(frozen=True)
+class CalibratedSplitBoundaries:
+    """Explicit 4-way chronological split boundaries with horizon-dependent purge gaps.
+
+    Separates model selection (val) from conformal calibration (cal) while keeping
+    the final test window completely untouched and aligned across all horizons:
+        train_step_max + purge_gap_steps < val_step_min
+        val_step_max   + purge_gap_steps < cal_step_min
+        cal_step_max   + purge_gap_steps < test_step_min
+    """
+
+    train_step_min: int
+    train_step_max: int
+    val_step_min: int
+    val_step_max: int
+    cal_step_min: int
+    cal_step_max: int
+    test_step_min: int
+    test_step_max: int
+    purge_gap_steps: int
+
+    def to_dict(self) -> dict[str, int]:
+        return {
+            "train_step_min": int(self.train_step_min),
+            "train_step_max": int(self.train_step_max),
+            "val_step_min": int(self.val_step_min),
+            "val_step_max": int(self.val_step_max),
+            "train_refit_step_min": int(self.train_step_min),
+            "train_refit_step_max": int(self.val_step_max),
+            "cal_step_min": int(self.cal_step_min),
+            "cal_step_max": int(self.cal_step_max),
+            "test_step_min": int(self.test_step_min),
+            "test_step_max": int(self.test_step_max),
+            "purge_gap_steps": int(self.purge_gap_steps),
+        }
+
+
 def create_multi_horizon_targets(
     df: pd.DataFrame,
     target_col: str = "avg_cpu",
@@ -210,3 +247,108 @@ def apply_split_boundaries(
         (df[time_col] >= boundaries.test_step_min) & (df[time_col] <= boundaries.test_step_max)
     ].copy()
     return train_df, val_df, test_df
+
+
+def compute_calibrated_split_boundaries(
+    df: pd.DataFrame,
+    horizons: Sequence[int] = (1, 3, 6),
+    feature_cols: Sequence[str] | None = None,
+    val_steps: int = 13,
+    cal_steps: int = 13,
+    train_ratio: float = 0.70,
+    val_ratio: float = 0.15,
+    test_ratio: float = 0.15,
+    time_col: str = "step_index",
+    target_prefix: str = "target_h",
+) -> CalibratedSplitBoundaries:
+    """Compute a 4-way purged split (train / val-selection / calibration / test).
+
+    Preserves the exact test window from compute_aligned_split_boundaries() so Task 3
+    test evaluations remain directly comparable to Task 2 baselines, while carving the
+    pre-test timeline strictly into:
+        train -> [purge h] -> val (model selection) -> [purge h] -> cal -> [purge h] -> test.
+    """
+    base = compute_aligned_split_boundaries(
+        df=df,
+        horizons=horizons,
+        feature_cols=feature_cols,
+        train_ratio=train_ratio,
+        val_ratio=val_ratio,
+        test_ratio=test_ratio,
+        time_col=time_col,
+        target_prefix=target_prefix,
+    )
+    purge_gap = base.purge_gap_steps
+
+    target_cols = [f"{target_prefix}{h}" for h in horizons]
+    required = list(feature_cols or []) + target_cols + [time_col]
+    common_df = df[required].dropna()
+    unique_times = sorted(int(t) for t in common_df[time_col].unique())
+
+    # Pre-test pool strictly separated from test_step_min by purge_gap
+    pre_test_times = [t for t in unique_times if t < base.test_step_min - purge_gap]
+    min_needed = 1 + purge_gap + val_steps + purge_gap + cal_steps
+    if len(pre_test_times) < min_needed:
+        # Scale down val/cal proportionally on compact synthetic test fixtures
+        avail_for_vc = max(2, len(pre_test_times) - 2 * purge_gap - 2)
+        if avail_for_vc < 2:
+            raise ValueError(
+                f"Insufficient pre-test timestamps ({len(pre_test_times)}) for 4-way purged split "
+                f"with purge_gap={purge_gap}."
+            )
+        cal_steps = max(1, avail_for_vc // 4)
+        val_steps = max(1, avail_for_vc // 4)
+
+    cal_times = pre_test_times[-cal_steps:]
+    cal_min, cal_max = cal_times[0], cal_times[-1]
+
+    pre_cal_times = [t for t in pre_test_times if t < cal_min - purge_gap]
+    if len(pre_cal_times) < val_steps + purge_gap + 1:
+        raise ValueError(
+            f"Insufficient timestamps before calibration ({len(pre_cal_times)}) for "
+            f"val_steps={val_steps} and purge_gap={purge_gap}."
+        )
+    val_times = pre_cal_times[-val_steps:]
+    val_min, val_max = val_times[0], val_times[-1]
+
+    train_times = [t for t in pre_cal_times if t < val_min - purge_gap]
+    if not train_times:
+        raise ValueError("No training timestamps remain after applying 4-way purge gaps.")
+    train_min, train_max = train_times[0], train_times[-1]
+
+    assert train_max + purge_gap < val_min
+    assert val_max + purge_gap < cal_min
+    assert cal_max + purge_gap < base.test_step_min
+
+    return CalibratedSplitBoundaries(
+        train_step_min=train_min,
+        train_step_max=train_max,
+        val_step_min=val_min,
+        val_step_max=val_max,
+        cal_step_min=cal_min,
+        cal_step_max=cal_max,
+        test_step_min=base.test_step_min,
+        test_step_max=base.test_step_max,
+        purge_gap_steps=purge_gap,
+    )
+
+
+def apply_calibrated_split_boundaries(
+    df: pd.DataFrame,
+    boundaries: CalibratedSplitBoundaries,
+    time_col: str = "step_index",
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Slice a DataFrame into (train_df, val_df, cal_df, test_df) using purged boundaries."""
+    train_df = df[
+        (df[time_col] >= boundaries.train_step_min) & (df[time_col] <= boundaries.train_step_max)
+    ].copy()
+    val_df = df[
+        (df[time_col] >= boundaries.val_step_min) & (df[time_col] <= boundaries.val_step_max)
+    ].copy()
+    cal_df = df[
+        (df[time_col] >= boundaries.cal_step_min) & (df[time_col] <= boundaries.cal_step_max)
+    ].copy()
+    test_df = df[
+        (df[time_col] >= boundaries.test_step_min) & (df[time_col] <= boundaries.test_step_max)
+    ].copy()
+    return train_df, val_df, cal_df, test_df
