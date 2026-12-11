@@ -1,0 +1,1704 @@
+{
+  "provenance": {
+    "execution_timestamp_utc": "2026-12-11T16:13:58.129446+00:00",
+    "source_script": "scripts/run_phase2_anomaly_detection.py",
+    "git_commit_hash": "e41640f76691c4cd5959a6c6b6a4cef31abb783f",
+    "elapsed_seconds": 247.78
+  },
+  "random_seed": 42,
+  "target_tail_rate": 0.05,
+  "cohort_b_selection_cutoff_step": 244,
+  "purge_gap_steps": 6,
+  "feature_cols": [
+    "avg_cpu",
+    "min_cpu",
+    "max_cpu",
+    "avg_cpu_lag_1",
+    "avg_cpu_lag_2",
+    "avg_cpu_lag_3",
+    "avg_cpu_roll_min_3",
+    "avg_cpu_roll_max_3",
+    "avg_cpu_roll_mean_3",
+    "avg_cpu_roll_std_3",
+    "avg_cpu_roll_min_6",
+    "avg_cpu_roll_max_6",
+    "avg_cpu_roll_mean_6",
+    "avg_cpu_roll_std_6",
+    "cpu_delta_1",
+    "cpu_spread",
+    "peak_to_avg_ratio"
+  ],
+  "output_schema": [
+    "vm_id",
+    "timestamp",
+    "step_index",
+    "avg_cpu",
+    "detector_name",
+    "anomaly_score",
+    "anomaly_severity",
+    "threshold",
+    "is_anomaly",
+    "direction",
+    "signed_deviation",
+    "min_cpu",
+    "max_cpu",
+    "cpu_delta_1",
+    "cpu_spread",
+    "vm_category",
+    "vm_vcpu",
+    "vm_ram_gb",
+    "split"
+  ],
+  "cohorts": {
+    "cohort_a": {
+      "cohort_key": "cohort_a",
+      "cohort_label": "Cohort A \u2014 Representative Production Workloads",
+      "source_parquet": "data/processed/phase2/expanded_10part/cohort_a_representative.parquet",
+      "output_scores_parquet": "data/processed/phase2/anomaly_detection/cohort_a_anomaly_scores.parquet",
+      "output_scores_size_mb": 17.04,
+      "output_scores_rows": 379461,
+      "output_viz_json": "data/processed/phase2/anomaly_detection/cohort_a_viz_data.json",
+      "dataset_stats": {
+        "total_rows": 126487,
+        "unique_vms": 300,
+        "unique_timestamps": 446,
+        "mean_avg_cpu": 8.3128,
+        "p95_avg_cpu": 29.629,
+        "split_row_counts": {
+          "warmup": 897,
+          "train": 69451,
+          "val": 15818,
+          "cal": 16028,
+          "test": 19249,
+          "purge": 5044
+        },
+        "split_timestamp_counts": {
+          "train": 242,
+          "val": 57,
+          "cal": 57,
+          "test": 69
+        }
+      },
+      "split_boundaries": {
+        "train_step_min": 3,
+        "train_step_max": 244,
+        "val_step_min": 251,
+        "val_step_max": 307,
+        "train_refit_step_min": 3,
+        "train_refit_step_max": 307,
+        "cal_step_min": 314,
+        "cal_step_max": 370,
+        "test_step_min": 377,
+        "test_step_max": 445,
+        "purge_gap_steps": 6
+      },
+      "detectors": {
+        "isolation_forest": {
+          "selected_params": {
+            "n_estimators": 200,
+            "max_samples": 512,
+            "max_features": 1.0,
+            "n_train_rows": 69207,
+            "validation_selection_log": [
+              {
+                "max_samples": 256,
+                "train_val_quantile_shift": 0.005775,
+                "val_p95_score": 0.601872
+              },
+              {
+                "max_samples": 512,
+                "train_val_quantile_shift": 0.003933,
+                "val_p95_score": 0.577345
+              },
+              {
+                "max_samples": 1024,
+                "train_val_quantile_shift": 0.00533,
+                "val_p95_score": 0.551388
+              }
+            ]
+          },
+          "calibration_params": {
+            "threshold": 0.5808150889960146,
+            "median_cal": 0.37407083304816385,
+            "scale_cal": 0.10891847737238647,
+            "target_tail_rate": 0.05,
+            "n_cal_rows": 16004,
+            "n_cal_timestamps": 57
+          },
+          "runtime_ms": {
+            "fit_ms": 11829.18,
+            "calibrate_ms": 2678.65,
+            "score_full_cohort_ms": 3544.59,
+            "inference_ms_per_1k_rows": 28.023
+          },
+          "splits": {
+            "val": {
+              "split": "val",
+              "total_rows": 15818,
+              "valid_scored_rows": 15664,
+              "insufficient_history_rows": 154,
+              "scored_coverage_pct": 99.03,
+              "threshold": 0.5808150889960146,
+              "flagged_count": 734,
+              "detection_rate_pct": 4.686,
+              "nominal_tail_rate_pct": 5.0,
+              "rate_drift_vs_nominal_pct": -0.314,
+              "flagged_surge_count": 321,
+              "flagged_drop_count": 413,
+              "flagged_surge_share_pct": 43.73,
+              "unique_vms_scored": 284,
+              "vms_with_at_least_one_anomaly": 59,
+              "pct_vms_affected": 20.77,
+              "score_distribution": {
+                "mean": 0.402924,
+                "std": 0.073524,
+                "min": 0.342411,
+                "median": 0.374669,
+                "p75": 0.417356,
+                "p90": 0.507423,
+                "p95": 0.577345,
+                "p99": 0.667565,
+                "max": 0.786215
+              },
+              "severity_distribution": {
+                "mean": 0.092603,
+                "p95": 0.491607,
+                "mean_when_flagged": 0.675349
+              },
+              "temporal_behavior": {
+                "distinct_timestamps": 57,
+                "per_ts_rate_mean_pct": 4.688,
+                "per_ts_rate_std_pct": 1.036,
+                "per_ts_rate_max_pct": 6.452,
+                "peak_step_index": 298,
+                "peak_timestamp_sec": 89400
+              }
+            },
+            "cal": {
+              "split": "cal",
+              "total_rows": 16028,
+              "valid_scored_rows": 16004,
+              "insufficient_history_rows": 24,
+              "scored_coverage_pct": 99.85,
+              "threshold": 0.5808150889960146,
+              "flagged_count": 799,
+              "detection_rate_pct": 4.993,
+              "nominal_tail_rate_pct": 5.0,
+              "rate_drift_vs_nominal_pct": -0.007,
+              "flagged_surge_count": 340,
+              "flagged_drop_count": 459,
+              "flagged_surge_share_pct": 42.55,
+              "unique_vms_scored": 283,
+              "vms_with_at_least_one_anomaly": 61,
+              "pct_vms_affected": 21.55,
+              "score_distribution": {
+                "mean": 0.403898,
+                "std": 0.075927,
+                "min": 0.342993,
+                "median": 0.374071,
+                "p75": 0.419922,
+                "p90": 0.50694,
+                "p95": 0.580737,
+                "p99": 0.689734,
+                "max": 0.789368
+              },
+              "severity_distribution": {
+                "mean": 0.094986,
+                "p95": 0.499811,
+                "mean_when_flagged": 0.684278
+              },
+              "temporal_behavior": {
+                "distinct_timestamps": 57,
+                "per_ts_rate_mean_pct": 4.994,
+                "per_ts_rate_std_pct": 1.221,
+                "per_ts_rate_max_pct": 7.5,
+                "peak_step_index": 344,
+                "peak_timestamp_sec": 103200
+              }
+            },
+            "test": {
+              "split": "test",
+              "total_rows": 19249,
+              "valid_scored_rows": 19196,
+              "insufficient_history_rows": 53,
+              "scored_coverage_pct": 99.72,
+              "threshold": 0.5808150889960146,
+              "flagged_count": 829,
+              "detection_rate_pct": 4.319,
+              "nominal_tail_rate_pct": 5.0,
+              "rate_drift_vs_nominal_pct": -0.681,
+              "flagged_surge_count": 399,
+              "flagged_drop_count": 430,
+              "flagged_surge_share_pct": 48.13,
+              "unique_vms_scored": 282,
+              "vms_with_at_least_one_anomaly": 34,
+              "pct_vms_affected": 12.06,
+              "score_distribution": {
+                "mean": 0.39874,
+                "std": 0.071239,
+                "min": 0.342422,
+                "median": 0.371527,
+                "p75": 0.409663,
+                "p90": 0.492682,
+                "p95": 0.576714,
+                "p99": 0.66926,
+                "max": 0.787187
+              },
+              "severity_distribution": {
+                "mean": 0.083276,
+                "p95": 0.490083,
+                "mean_when_flagged": 0.679223
+              },
+              "temporal_behavior": {
+                "distinct_timestamps": 69,
+                "per_ts_rate_mean_pct": 4.319,
+                "per_ts_rate_std_pct": 0.649,
+                "per_ts_rate_max_pct": 5.396,
+                "peak_step_index": 420,
+                "peak_timestamp_sec": 126000
+              }
+            }
+          }
+        },
+        "rolling_mad": {
+          "selected_params": {
+            "window_steps": 12,
+            "min_periods": 6,
+            "mad_floor": 0.5,
+            "validation_selection_log": [
+              {
+                "window_steps": 6,
+                "mad_floor": 0.5,
+                "val_coverage_pct": 87.93,
+                "val_median_z": 0.5902,
+                "val_p95_z": 4.3214,
+                "selection_criterion": 2.0289
+              },
+              {
+                "window_steps": 12,
+                "mad_floor": 0.5,
+                "val_coverage_pct": 87.93,
+                "val_median_z": 0.4952,
+                "val_p95_z": 3.6233,
+                "selection_criterion": 1.3308
+              },
+              {
+                "window_steps": 18,
+                "mad_floor": 0.5,
+                "val_coverage_pct": 87.93,
+                "val_median_z": 0.5285,
+                "val_p95_z": 3.7578,
+                "selection_criterion": 1.4653
+              }
+            ]
+          },
+          "calibration_params": {
+            "threshold": 3.4242188429535236,
+            "median_cal": 0.47335215176703915,
+            "scale_cal": 9.592375007669249,
+            "target_tail_rate": 0.05,
+            "n_cal_rows": 15982,
+            "n_cal_timestamps": 57
+          },
+          "runtime_ms": {
+            "fit_ms": 65180.86,
+            "calibrate_ms": 15516.44,
+            "score_full_cohort_ms": 18097.99,
+            "inference_ms_per_1k_rows": 143.082
+          },
+          "splits": {
+            "val": {
+              "split": "val",
+              "total_rows": 15818,
+              "valid_scored_rows": 15502,
+              "insufficient_history_rows": 316,
+              "scored_coverage_pct": 98.0,
+              "threshold": 3.4242188429535236,
+              "flagged_count": 822,
+              "detection_rate_pct": 5.303,
+              "nominal_tail_rate_pct": 5.0,
+              "rate_drift_vs_nominal_pct": 0.303,
+              "flagged_surge_count": 744,
+              "flagged_drop_count": 78,
+              "flagged_surge_share_pct": 90.51,
+              "unique_vms_scored": 284,
+              "vms_with_at_least_one_anomaly": 184,
+              "pct_vms_affected": 64.79,
+              "score_distribution": {
+                "mean": 1.439565,
+                "std": 6.81433,
+                "min": 5e-06,
+                "median": 0.487069,
+                "p75": 0.931089,
+                "p90": 2.011068,
+                "p95": 3.581675,
+                "p99": 18.261789,
+                "max": 179.699139
+              },
+              "severity_distribution": {
+                "mean": 0.084331,
+                "p95": 0.50814,
+                "mean_when_flagged": 0.692364
+              },
+              "temporal_behavior": {
+                "distinct_timestamps": 57,
+                "per_ts_rate_mean_pct": 5.296,
+                "per_ts_rate_std_pct": 1.398,
+                "per_ts_rate_max_pct": 8.273,
+                "peak_step_index": 296,
+                "peak_timestamp_sec": 88800
+              }
+            },
+            "cal": {
+              "split": "cal",
+              "total_rows": 16028,
+              "valid_scored_rows": 15982,
+              "insufficient_history_rows": 46,
+              "scored_coverage_pct": 99.71,
+              "threshold": 3.4242188429535236,
+              "flagged_count": 798,
+              "detection_rate_pct": 4.993,
+              "nominal_tail_rate_pct": 5.0,
+              "rate_drift_vs_nominal_pct": -0.007,
+              "flagged_surge_count": 735,
+              "flagged_drop_count": 63,
+              "flagged_surge_share_pct": 92.11,
+              "unique_vms_scored": 283,
+              "vms_with_at_least_one_anomaly": 201,
+              "pct_vms_affected": 71.02,
+              "score_distribution": {
+                "mean": 1.22802,
+                "std": 5.130965,
+                "min": 1.6e-05,
+                "median": 0.473352,
+                "p75": 0.94174,
+                "p90": 2.001562,
+                "p95": 3.423698,
+                "p99": 13.016594,
+                "max": 174.753833
+              },
+              "severity_distribution": {
+                "mean": 0.082163,
+                "p95": 0.499912,
+                "mean_when_flagged": 0.676633
+              },
+              "temporal_behavior": {
+                "distinct_timestamps": 57,
+                "per_ts_rate_mean_pct": 4.993,
+                "per_ts_rate_std_pct": 1.424,
+                "per_ts_rate_max_pct": 8.571,
+                "peak_step_index": 346,
+                "peak_timestamp_sec": 103800
+              }
+            },
+            "test": {
+              "split": "test",
+              "total_rows": 19249,
+              "valid_scored_rows": 19156,
+              "insufficient_history_rows": 93,
+              "scored_coverage_pct": 99.52,
+              "threshold": 3.4242188429535236,
+              "flagged_count": 811,
+              "detection_rate_pct": 4.234,
+              "nominal_tail_rate_pct": 5.0,
+              "rate_drift_vs_nominal_pct": -0.766,
+              "flagged_surge_count": 768,
+              "flagged_drop_count": 43,
+              "flagged_surge_share_pct": 94.7,
+              "unique_vms_scored": 282,
+              "vms_with_at_least_one_anomaly": 186,
+              "pct_vms_affected": 65.96,
+              "score_distribution": {
+                "mean": 1.104282,
+                "std": 4.986828,
+                "min": 2e-06,
+                "median": 0.451678,
+                "p75": 0.894869,
+                "p90": 1.825187,
+                "p95": 3.024543,
+                "p99": 10.467824,
+                "max": 170.542515
+              },
+              "severity_distribution": {
+                "mean": 0.074404,
+                "p95": 0.432278,
+                "mean_when_flagged": 0.663105
+              },
+              "temporal_behavior": {
+                "distinct_timestamps": 69,
+                "per_ts_rate_mean_pct": 4.231,
+                "per_ts_rate_std_pct": 1.266,
+                "per_ts_rate_max_pct": 7.143,
+                "peak_step_index": 390,
+                "peak_timestamp_sec": 117000
+              }
+            }
+          }
+        },
+        "forecast_residual": {
+          "selected_params": {
+            "selected_forecaster": "XGBoost_d5_lr0.05",
+            "train_max_input_step": 243,
+            "train_max_target_step": 244,
+            "n_train_pairs": 68835,
+            "validation_rmse": 3.9605,
+            "validation_selection_log": [
+              {
+                "candidate": "Ridge_a1.0",
+                "val_rmse": 4.1533,
+                "val_mae": 1.849,
+                "val_r2": 0.8084
+              },
+              {
+                "candidate": "Ridge_a10.0",
+                "val_rmse": 4.1534,
+                "val_mae": 1.8496,
+                "val_r2": 0.8084
+              },
+              {
+                "candidate": "XGBoost_d4_lr0.05",
+                "val_rmse": 3.9648,
+                "val_mae": 1.5108,
+                "val_r2": 0.8254
+              },
+              {
+                "candidate": "XGBoost_d5_lr0.05",
+                "val_rmse": 3.9605,
+                "val_mae": 1.4669,
+                "val_r2": 0.8258
+              }
+            ]
+          },
+          "calibration_params": {
+            "threshold": 5.5139226086326865,
+            "median_cal": 0.5164116262085456,
+            "scale_cal": 13.355222196122082,
+            "target_tail_rate": 0.05,
+            "n_cal_rows": 15996,
+            "n_cal_timestamps": 57
+          },
+          "runtime_ms": {
+            "fit_ms": 2792.35,
+            "calibrate_ms": 550.8,
+            "score_full_cohort_ms": 860.73,
+            "inference_ms_per_1k_rows": 6.805
+          },
+          "splits": {
+            "val": {
+              "split": "val",
+              "total_rows": 15818,
+              "valid_scored_rows": 15612,
+              "insufficient_history_rows": 206,
+              "scored_coverage_pct": 98.7,
+              "threshold": 5.5139226086326865,
+              "flagged_count": 761,
+              "detection_rate_pct": 4.874,
+              "nominal_tail_rate_pct": 5.0,
+              "rate_drift_vs_nominal_pct": -0.126,
+              "flagged_surge_count": 449,
+              "flagged_drop_count": 312,
+              "flagged_surge_share_pct": 59.0,
+              "unique_vms_scored": 284,
+              "vms_with_at_least_one_anomaly": 138,
+              "pct_vms_affected": 48.59,
+              "score_distribution": {
+                "mean": 1.461719,
+                "std": 3.656605,
+                "min": 0.000127,
+                "median": 0.526162,
+                "p75": 1.256744,
+                "p90": 3.187102,
+                "p95": 5.419226,
+                "p99": 16.586429,
+                "max": 80.566446
+              },
+              "severity_distribution": {
+                "mean": 0.079583,
+                "p95": 0.490526,
+                "mean_when_flagged": 0.657896
+              },
+              "temporal_behavior": {
+                "distinct_timestamps": 57,
+                "per_ts_rate_mean_pct": 4.868,
+                "per_ts_rate_std_pct": 1.607,
+                "per_ts_rate_max_pct": 9.643,
+                "peak_step_index": 297,
+                "peak_timestamp_sec": 89100
+              }
+            },
+            "cal": {
+              "split": "cal",
+              "total_rows": 16028,
+              "valid_scored_rows": 15996,
+              "insufficient_history_rows": 32,
+              "scored_coverage_pct": 99.8,
+              "threshold": 5.5139226086326865,
+              "flagged_count": 798,
+              "detection_rate_pct": 4.989,
+              "nominal_tail_rate_pct": 5.0,
+              "rate_drift_vs_nominal_pct": -0.011,
+              "flagged_surge_count": 511,
+              "flagged_drop_count": 287,
+              "flagged_surge_share_pct": 64.04,
+              "unique_vms_scored": 283,
+              "vms_with_at_least_one_anomaly": 124,
+              "pct_vms_affected": 43.82,
+              "score_distribution": {
+                "mean": 1.515691,
+                "std": 3.794627,
+                "min": 2.8e-05,
+                "median": 0.516412,
+                "p75": 1.265122,
+                "p90": 3.22833,
+                "p95": 5.504597,
+                "p99": 18.869145,
+                "max": 80.72722
+              },
+              "severity_distribution": {
+                "mean": 0.081726,
+                "p95": 0.499067,
+                "mean_when_flagged": 0.672263
+              },
+              "temporal_behavior": {
+                "distinct_timestamps": 57,
+                "per_ts_rate_mean_pct": 4.991,
+                "per_ts_rate_std_pct": 1.831,
+                "per_ts_rate_max_pct": 9.677,
+                "peak_step_index": 350,
+                "peak_timestamp_sec": 105000
+              }
+            },
+            "test": {
+              "split": "test",
+              "total_rows": 19249,
+              "valid_scored_rows": 19182,
+              "insufficient_history_rows": 67,
+              "scored_coverage_pct": 99.65,
+              "threshold": 5.5139226086326865,
+              "flagged_count": 657,
+              "detection_rate_pct": 3.425,
+              "nominal_tail_rate_pct": 5.0,
+              "rate_drift_vs_nominal_pct": -1.575,
+              "flagged_surge_count": 445,
+              "flagged_drop_count": 212,
+              "flagged_surge_share_pct": 67.73,
+              "unique_vms_scored": 282,
+              "vms_with_at_least_one_anomaly": 112,
+              "pct_vms_affected": 39.72,
+              "score_distribution": {
+                "mean": 1.22976,
+                "std": 3.009547,
+                "min": 3e-06,
+                "median": 0.478042,
+                "p75": 1.116914,
+                "p90": 2.787569,
+                "p95": 4.507564,
+                "p99": 11.58506,
+                "max": 84.79321
+              },
+              "severity_distribution": {
+                "mean": 0.067828,
+                "p95": 0.399314,
+                "mean_when_flagged": 0.644703
+              },
+              "temporal_behavior": {
+                "distinct_timestamps": 69,
+                "per_ts_rate_mean_pct": 3.424,
+                "per_ts_rate_std_pct": 0.889,
+                "per_ts_rate_max_pct": 5.714,
+                "peak_step_index": 386,
+                "peak_timestamp_sec": 115800
+              }
+            }
+          }
+        }
+      },
+      "cross_detector_agreement_test": {
+        "split": "test",
+        "detectors": [
+          "forecast_residual",
+          "isolation_forest",
+          "rolling_mad"
+        ],
+        "pairwise": {
+          "forecast_residual__vs__isolation_forest": {
+            "common_rows": 19156,
+            "both_flagged": 274,
+            "either_flagged": 1201,
+            "jaccard_overlap": 0.2281,
+            "spearman_score_corr": 0.4373
+          },
+          "forecast_residual__vs__rolling_mad": {
+            "common_rows": 19156,
+            "both_flagged": 264,
+            "either_flagged": 1199,
+            "jaccard_overlap": 0.2202,
+            "spearman_score_corr": 0.5185
+          },
+          "isolation_forest__vs__rolling_mad": {
+            "common_rows": 19156,
+            "both_flagged": 114,
+            "either_flagged": 1520,
+            "jaccard_overlap": 0.075,
+            "spearman_score_corr": 0.3202
+          }
+        },
+        "consensus": {
+          "common_scored_rows": 19156,
+          "ge_1_detector_flagged_count": 1727,
+          "ge_1_detector_flagged_pct": 9.015,
+          "ge_2_detectors_consensus_count": 466,
+          "ge_2_detectors_consensus_pct": 2.433,
+          "all_3_detectors_unanimous_count": 93,
+          "all_3_detectors_unanimous_pct": 0.485
+        }
+      },
+      "cross_detector_agreement_cal": {
+        "split": "cal",
+        "detectors": [
+          "forecast_residual",
+          "isolation_forest",
+          "rolling_mad"
+        ],
+        "pairwise": {
+          "forecast_residual__vs__isolation_forest": {
+            "common_rows": 15982,
+            "both_flagged": 334,
+            "either_flagged": 1249,
+            "jaccard_overlap": 0.2674,
+            "spearman_score_corr": 0.4569
+          },
+          "forecast_residual__vs__rolling_mad": {
+            "common_rows": 15982,
+            "both_flagged": 308,
+            "either_flagged": 1283,
+            "jaccard_overlap": 0.2401,
+            "spearman_score_corr": 0.5183
+          },
+          "isolation_forest__vs__rolling_mad": {
+            "common_rows": 15982,
+            "both_flagged": 143,
+            "either_flagged": 1445,
+            "jaccard_overlap": 0.099,
+            "spearman_score_corr": 0.3331
+          }
+        },
+        "consensus": {
+          "common_scored_rows": 15982,
+          "ge_1_detector_flagged_count": 1708,
+          "ge_1_detector_flagged_pct": 10.687,
+          "ge_2_detectors_consensus_count": 561,
+          "ge_2_detectors_consensus_pct": 3.51,
+          "all_3_detectors_unanimous_count": 112,
+          "all_3_detectors_unanimous_pct": 0.701
+        }
+      },
+      "synthetic_sensitivity_validation": {
+        "disclaimer": "SYNTHETIC PERTURBATION SENSITIVITY HARNESS ONLY \u2014 injected into an isolated in-memory copy without altering original datasets. Measures detector sensitivity to controlled spikes/shifts/drops; NOT real-world ground-truth Azure anomaly accuracy.",
+        "eval_step_range": [
+          377,
+          445
+        ],
+        "archetypes": {
+          "point_spike_plus25": {
+            "delta_cpu_pct": 25.0,
+            "duration_steps": 1,
+            "injected_onset_events": 40,
+            "injected_total_vm_steps": 40,
+            "clean_eval_rows": 19249,
+            "perturbed_eval_rows": 19249,
+            "detectors": {
+              "isolation_forest": {
+                "onset_events_evaluated": 40,
+                "onset_detection_sensitivity_pct": 12.5,
+                "all_perturbed_steps_evaluated": 40,
+                "all_perturbed_steps_detection_pct": 12.5,
+                "onset_mean_score": 0.534,
+                "clean_baseline_mean_score": 0.3987,
+                "score_lift_ratio": 1.34,
+                "standardized_effect_z": 1.9,
+                "onset_mean_severity": 0.3921
+              },
+              "rolling_mad": {
+                "onset_events_evaluated": 40,
+                "onset_detection_sensitivity_pct": 100.0,
+                "all_perturbed_steps_evaluated": 40,
+                "all_perturbed_steps_detection_pct": 100.0,
+                "onset_mean_score": 37.4761,
+                "clean_baseline_mean_score": 1.1043,
+                "score_lift_ratio": 33.94,
+                "standardized_effect_z": 7.29,
+                "onset_mean_severity": 0.9177
+              },
+              "forecast_residual": {
+                "onset_events_evaluated": 40,
+                "onset_detection_sensitivity_pct": 100.0,
+                "all_perturbed_steps_evaluated": 40,
+                "all_perturbed_steps_detection_pct": 100.0,
+                "onset_mean_score": 24.8725,
+                "clean_baseline_mean_score": 1.2298,
+                "score_lift_ratio": 20.23,
+                "standardized_effect_z": 7.86,
+                "onset_mean_severity": 0.8804
+              }
+            }
+          },
+          "point_spike_plus50": {
+            "delta_cpu_pct": 50.0,
+            "duration_steps": 1,
+            "injected_onset_events": 40,
+            "injected_total_vm_steps": 40,
+            "clean_eval_rows": 19249,
+            "perturbed_eval_rows": 19249,
+            "detectors": {
+              "isolation_forest": {
+                "onset_events_evaluated": 40,
+                "onset_detection_sensitivity_pct": 32.5,
+                "all_perturbed_steps_evaluated": 40,
+                "all_perturbed_steps_detection_pct": 32.5,
+                "onset_mean_score": 0.5785,
+                "clean_baseline_mean_score": 0.3987,
+                "score_lift_ratio": 1.45,
+                "standardized_effect_z": 2.52,
+                "onset_mean_severity": 0.5029
+              },
+              "rolling_mad": {
+                "onset_events_evaluated": 40,
+                "onset_detection_sensitivity_pct": 97.5,
+                "all_perturbed_steps_evaluated": 40,
+                "all_perturbed_steps_detection_pct": 97.5,
+                "onset_mean_score": 70.8987,
+                "clean_baseline_mean_score": 1.1043,
+                "score_lift_ratio": 64.2,
+                "standardized_effect_z": 14.0,
+                "onset_mean_severity": 0.9491
+              },
+              "forecast_residual": {
+                "onset_events_evaluated": 40,
+                "onset_detection_sensitivity_pct": 100.0,
+                "all_perturbed_steps_evaluated": 40,
+                "all_perturbed_steps_detection_pct": 100.0,
+                "onset_mean_score": 49.6244,
+                "clean_baseline_mean_score": 1.2298,
+                "score_lift_ratio": 40.35,
+                "standardized_effect_z": 16.08,
+                "onset_mean_severity": 0.9805
+              }
+            }
+          },
+          "sustained_shift_plus30_4steps": {
+            "delta_cpu_pct": 30.0,
+            "duration_steps": 4,
+            "injected_onset_events": 40,
+            "injected_total_vm_steps": 160,
+            "clean_eval_rows": 19249,
+            "perturbed_eval_rows": 19249,
+            "detectors": {
+              "isolation_forest": {
+                "onset_events_evaluated": 40,
+                "onset_detection_sensitivity_pct": 15.0,
+                "all_perturbed_steps_evaluated": 160,
+                "all_perturbed_steps_detection_pct": 78.75,
+                "onset_mean_score": 0.5449,
+                "clean_baseline_mean_score": 0.3987,
+                "score_lift_ratio": 1.37,
+                "standardized_effect_z": 2.05,
+                "onset_mean_severity": 0.421
+              },
+              "rolling_mad": {
+                "onset_events_evaluated": 40,
+                "onset_detection_sensitivity_pct": 100.0,
+                "all_perturbed_steps_evaluated": 160,
+                "all_perturbed_steps_detection_pct": 96.25,
+                "onset_mean_score": 45.0238,
+                "clean_baseline_mean_score": 1.1043,
+                "score_lift_ratio": 40.77,
+                "standardized_effect_z": 8.81,
+                "onset_mean_severity": 0.9262
+              },
+              "forecast_residual": {
+                "onset_events_evaluated": 40,
+                "onset_detection_sensitivity_pct": 100.0,
+                "all_perturbed_steps_evaluated": 160,
+                "all_perturbed_steps_detection_pct": 50.0,
+                "onset_mean_score": 30.1207,
+                "clean_baseline_mean_score": 1.2298,
+                "score_lift_ratio": 24.49,
+                "standardized_effect_z": 9.6,
+                "onset_mean_severity": 0.9199
+              }
+            }
+          },
+          "sudden_drop_minus35": {
+            "delta_cpu_pct": -35.0,
+            "duration_steps": 1,
+            "injected_onset_events": 25,
+            "injected_total_vm_steps": 25,
+            "clean_eval_rows": 19249,
+            "perturbed_eval_rows": 19249,
+            "detectors": {
+              "isolation_forest": {
+                "onset_events_evaluated": 24,
+                "onset_detection_sensitivity_pct": 79.17,
+                "all_perturbed_steps_evaluated": 24,
+                "all_perturbed_steps_detection_pct": 79.17,
+                "onset_mean_score": 0.6353,
+                "clean_baseline_mean_score": 0.3987,
+                "score_lift_ratio": 1.59,
+                "standardized_effect_z": 3.32,
+                "onset_mean_severity": 0.6731
+              },
+              "rolling_mad": {
+                "onset_events_evaluated": 23,
+                "onset_detection_sensitivity_pct": 78.26,
+                "all_perturbed_steps_evaluated": 23,
+                "all_perturbed_steps_detection_pct": 78.26,
+                "onset_mean_score": 25.4234,
+                "clean_baseline_mean_score": 1.1043,
+                "score_lift_ratio": 23.02,
+                "standardized_effect_z": 4.88,
+                "onset_mean_severity": 0.693
+              },
+              "forecast_residual": {
+                "onset_events_evaluated": 24,
+                "onset_detection_sensitivity_pct": 95.83,
+                "all_perturbed_steps_evaluated": 24,
+                "all_perturbed_steps_detection_pct": 95.83,
+                "onset_mean_score": 27.0487,
+                "clean_baseline_mean_score": 1.2298,
+                "score_lift_ratio": 22.0,
+                "standardized_effect_z": 8.58,
+                "onset_mean_severity": 0.8464
+              }
+            }
+          }
+        }
+      }
+    },
+    "cohort_b": {
+      "cohort_key": "cohort_b",
+      "cohort_label": "Cohort B \u2014 Naturally High-CPU & Bursty Workloads",
+      "source_parquet": "data/processed/phase2/expanded_10part/cohort_b_high_cpu_bursty.parquet",
+      "output_scores_parquet": "data/processed/phase2/anomaly_detection/cohort_b_anomaly_scores.parquet",
+      "output_scores_size_mb": 12.04,
+      "output_scores_rows": 264102,
+      "output_viz_json": "data/processed/phase2/anomaly_detection/cohort_b_viz_data.json",
+      "dataset_stats": {
+        "total_rows": 88034,
+        "unique_vms": 200,
+        "unique_timestamps": 446,
+        "mean_avg_cpu": 30.8653,
+        "p95_avg_cpu": 89.2321,
+        "split_row_counts": {
+          "warmup": 600,
+          "train": 48139,
+          "val": 11199,
+          "cal": 11186,
+          "test": 13387,
+          "purge": 3523
+        },
+        "split_timestamp_counts": {
+          "train": 242,
+          "val": 57,
+          "cal": 57,
+          "test": 69
+        }
+      },
+      "split_boundaries": {
+        "train_step_min": 3,
+        "train_step_max": 244,
+        "val_step_min": 251,
+        "val_step_max": 307,
+        "train_refit_step_min": 3,
+        "train_refit_step_max": 307,
+        "cal_step_min": 314,
+        "cal_step_max": 370,
+        "test_step_min": 377,
+        "test_step_max": 445,
+        "purge_gap_steps": 6
+      },
+      "detectors": {
+        "isolation_forest": {
+          "selected_params": {
+            "n_estimators": 200,
+            "max_samples": 512,
+            "max_features": 1.0,
+            "n_train_rows": 48006,
+            "validation_selection_log": [
+              {
+                "max_samples": 256,
+                "train_val_quantile_shift": 0.002611,
+                "val_p95_score": 0.573601
+              },
+              {
+                "max_samples": 512,
+                "train_val_quantile_shift": 0.001402,
+                "val_p95_score": 0.556615
+              },
+              {
+                "max_samples": 1024,
+                "train_val_quantile_shift": 0.001447,
+                "val_p95_score": 0.546547
+              }
+            ]
+          },
+          "calibration_params": {
+            "threshold": 0.565559530898578,
+            "median_cal": 0.4215198672591101,
+            "scale_cal": 0.08073474687289695,
+            "target_tail_rate": 0.05,
+            "n_cal_rows": 11153,
+            "n_cal_timestamps": 57
+          },
+          "runtime_ms": {
+            "fit_ms": 10222.64,
+            "calibrate_ms": 1951.03,
+            "score_full_cohort_ms": 2656.25,
+            "inference_ms_per_1k_rows": 30.173
+          },
+          "splits": {
+            "val": {
+              "split": "val",
+              "total_rows": 11199,
+              "valid_scored_rows": 11102,
+              "insufficient_history_rows": 97,
+              "scored_coverage_pct": 99.13,
+              "threshold": 0.565559530898578,
+              "flagged_count": 476,
+              "detection_rate_pct": 4.288,
+              "nominal_tail_rate_pct": 5.0,
+              "rate_drift_vs_nominal_pct": -0.712,
+              "flagged_surge_count": 194,
+              "flagged_drop_count": 282,
+              "flagged_surge_share_pct": 40.76,
+              "unique_vms_scored": 199,
+              "vms_with_at_least_one_anomaly": 41,
+              "pct_vms_affected": 20.6,
+              "score_distribution": {
+                "mean": 0.440034,
+                "std": 0.058465,
+                "min": 0.368479,
+                "median": 0.421505,
+                "p75": 0.461585,
+                "p90": 0.531444,
+                "p95": 0.556615,
+                "p99": 0.632728,
+                "max": 0.708427
+              },
+              "severity_distribution": {
+                "mean": 0.10538,
+                "p95": 0.46895,
+                "mean_when_flagged": 0.687754
+              },
+              "temporal_behavior": {
+                "distinct_timestamps": 57,
+                "per_ts_rate_mean_pct": 4.282,
+                "per_ts_rate_std_pct": 1.41,
+                "per_ts_rate_max_pct": 7.143,
+                "peak_step_index": 296,
+                "peak_timestamp_sec": 88800
+              }
+            },
+            "cal": {
+              "split": "cal",
+              "total_rows": 11186,
+              "valid_scored_rows": 11153,
+              "insufficient_history_rows": 33,
+              "scored_coverage_pct": 99.7,
+              "threshold": 0.565559530898578,
+              "flagged_count": 556,
+              "detection_rate_pct": 4.985,
+              "nominal_tail_rate_pct": 5.0,
+              "rate_drift_vs_nominal_pct": -0.015,
+              "flagged_surge_count": 244,
+              "flagged_drop_count": 312,
+              "flagged_surge_share_pct": 43.88,
+              "unique_vms_scored": 198,
+              "vms_with_at_least_one_anomaly": 40,
+              "pct_vms_affected": 20.2,
+              "score_distribution": {
+                "mean": 0.444053,
+                "std": 0.06134,
+                "min": 0.368602,
+                "median": 0.42152,
+                "p75": 0.470226,
+                "p90": 0.535356,
+                "p95": 0.565394,
+                "p99": 0.646294,
+                "max": 0.698737
+              },
+              "severity_distribution": {
+                "mean": 0.116249,
+                "p95": 0.499424,
+                "mean_when_flagged": 0.696209
+              },
+              "temporal_behavior": {
+                "distinct_timestamps": 57,
+                "per_ts_rate_mean_pct": 4.984,
+                "per_ts_rate_std_pct": 1.12,
+                "per_ts_rate_max_pct": 7.107,
+                "peak_step_index": 315,
+                "peak_timestamp_sec": 94500
+              }
+            },
+            "test": {
+              "split": "test",
+              "total_rows": 13387,
+              "valid_scored_rows": 13366,
+              "insufficient_history_rows": 21,
+              "scored_coverage_pct": 99.84,
+              "threshold": 0.565559530898578,
+              "flagged_count": 470,
+              "detection_rate_pct": 3.516,
+              "nominal_tail_rate_pct": 5.0,
+              "rate_drift_vs_nominal_pct": -1.484,
+              "flagged_surge_count": 165,
+              "flagged_drop_count": 305,
+              "flagged_surge_share_pct": 35.11,
+              "unique_vms_scored": 195,
+              "vms_with_at_least_one_anomaly": 39,
+              "pct_vms_affected": 20.0,
+              "score_distribution": {
+                "mean": 0.439718,
+                "std": 0.056782,
+                "min": 0.369453,
+                "median": 0.420509,
+                "p75": 0.463474,
+                "p90": 0.528306,
+                "p95": 0.549157,
+                "p99": 0.628171,
+                "max": 0.704992
+              },
+              "severity_distribution": {
+                "mean": 0.102451,
+                "p95": 0.443064,
+                "mean_when_flagged": 0.690072
+              },
+              "temporal_behavior": {
+                "distinct_timestamps": 69,
+                "per_ts_rate_mean_pct": 3.513,
+                "per_ts_rate_std_pct": 1.004,
+                "per_ts_rate_max_pct": 6.283,
+                "peak_step_index": 406,
+                "peak_timestamp_sec": 121800
+              }
+            }
+          }
+        },
+        "rolling_mad": {
+          "selected_params": {
+            "window_steps": 18,
+            "min_periods": 6,
+            "mad_floor": 1.5126897983732928,
+            "validation_selection_log": [
+              {
+                "window_steps": 6,
+                "mad_floor": 0.979909,
+                "val_coverage_pct": 87.93,
+                "val_median_z": 0.8199,
+                "val_p95_z": 5.2072,
+                "selection_criterion": 2.9144
+              },
+              {
+                "window_steps": 12,
+                "mad_floor": 1.39804,
+                "val_coverage_pct": 87.93,
+                "val_median_z": 0.6662,
+                "val_p95_z": 3.7642,
+                "selection_criterion": 1.4715
+              },
+              {
+                "window_steps": 18,
+                "mad_floor": 1.51269,
+                "val_coverage_pct": 87.93,
+                "val_median_z": 0.6875,
+                "val_p95_z": 3.7438,
+                "selection_criterion": 1.451
+              }
+            ]
+          },
+          "calibration_params": {
+            "threshold": 3.7719879507412717,
+            "median_cal": 0.6692931217793431,
+            "scale_cal": 13.178576150800703,
+            "target_tail_rate": 0.05,
+            "n_cal_rows": 11120,
+            "n_cal_timestamps": 57
+          },
+          "runtime_ms": {
+            "fit_ms": 12992.5,
+            "calibrate_ms": 1403.75,
+            "score_full_cohort_ms": 5862.38,
+            "inference_ms_per_1k_rows": 66.592
+          },
+          "splits": {
+            "val": {
+              "split": "val",
+              "total_rows": 11199,
+              "valid_scored_rows": 11003,
+              "insufficient_history_rows": 196,
+              "scored_coverage_pct": 98.25,
+              "threshold": 3.7719879507412717,
+              "flagged_count": 543,
+              "detection_rate_pct": 4.935,
+              "nominal_tail_rate_pct": 5.0,
+              "rate_drift_vs_nominal_pct": -0.065,
+              "flagged_surge_count": 369,
+              "flagged_drop_count": 174,
+              "flagged_surge_share_pct": 67.96,
+              "unique_vms_scored": 199,
+              "vms_with_at_least_one_anomaly": 115,
+              "pct_vms_affected": 57.79,
+              "score_distribution": {
+                "mean": 1.557018,
+                "std": 4.718293,
+                "min": 4.7e-05,
+                "median": 0.688165,
+                "p75": 1.265463,
+                "p90": 2.359833,
+                "p95": 3.722349,
+                "p99": 27.241178,
+                "max": 63.136078
+              },
+              "severity_distribution": {
+                "mean": 0.087674,
+                "p95": 0.492001,
+                "mean_when_flagged": 0.703495
+              },
+              "temporal_behavior": {
+                "distinct_timestamps": 57,
+                "per_ts_rate_mean_pct": 4.931,
+                "per_ts_rate_std_pct": 1.532,
+                "per_ts_rate_max_pct": 8.29,
+                "peak_step_index": 252,
+                "peak_timestamp_sec": 75600
+              }
+            },
+            "cal": {
+              "split": "cal",
+              "total_rows": 11186,
+              "valid_scored_rows": 11120,
+              "insufficient_history_rows": 66,
+              "scored_coverage_pct": 99.41,
+              "threshold": 3.7719879507412717,
+              "flagged_count": 555,
+              "detection_rate_pct": 4.991,
+              "nominal_tail_rate_pct": 5.0,
+              "rate_drift_vs_nominal_pct": -0.009,
+              "flagged_surge_count": 429,
+              "flagged_drop_count": 126,
+              "flagged_surge_share_pct": 77.3,
+              "unique_vms_scored": 198,
+              "vms_with_at_least_one_anomaly": 120,
+              "pct_vms_affected": 60.61,
+              "score_distribution": {
+                "mean": 1.362143,
+                "std": 3.803793,
+                "min": 5.6e-05,
+                "median": 0.669293,
+                "p75": 1.210426,
+                "p90": 2.243995,
+                "p95": 3.76211,
+                "p99": 16.950564,
+                "max": 61.939564
+              },
+              "severity_distribution": {
+                "mean": 0.082075,
+                "p95": 0.498408,
+                "mean_when_flagged": 0.660402
+              },
+              "temporal_behavior": {
+                "distinct_timestamps": 57,
+                "per_ts_rate_mean_pct": 4.986,
+                "per_ts_rate_std_pct": 1.479,
+                "per_ts_rate_max_pct": 9.137,
+                "peak_step_index": 315,
+                "peak_timestamp_sec": 94500
+              }
+            },
+            "test": {
+              "split": "test",
+              "total_rows": 13387,
+              "valid_scored_rows": 13345,
+              "insufficient_history_rows": 42,
+              "scored_coverage_pct": 99.69,
+              "threshold": 3.7719879507412717,
+              "flagged_count": 605,
+              "detection_rate_pct": 4.534,
+              "nominal_tail_rate_pct": 5.0,
+              "rate_drift_vs_nominal_pct": -0.466,
+              "flagged_surge_count": 422,
+              "flagged_drop_count": 183,
+              "flagged_surge_share_pct": 69.75,
+              "unique_vms_scored": 195,
+              "vms_with_at_least_one_anomaly": 106,
+              "pct_vms_affected": 54.36,
+              "score_distribution": {
+                "mean": 1.302514,
+                "std": 3.790966,
+                "min": 3.4e-05,
+                "median": 0.652223,
+                "p75": 1.209234,
+                "p90": 2.21944,
+                "p95": 3.490644,
+                "p99": 12.790085,
+                "max": 63.610584
+              },
+              "severity_distribution": {
+                "mean": 0.07956,
+                "p95": 0.454661,
+                "mean_when_flagged": 0.657066
+              },
+              "temporal_behavior": {
+                "distinct_timestamps": 69,
+                "per_ts_rate_mean_pct": 4.533,
+                "per_ts_rate_std_pct": 1.366,
+                "per_ts_rate_max_pct": 8.763,
+                "peak_step_index": 393,
+                "peak_timestamp_sec": 117900
+              }
+            }
+          }
+        },
+        "forecast_residual": {
+          "selected_params": {
+            "selected_forecaster": "XGBoost_d5_lr0.05",
+            "train_max_input_step": 243,
+            "train_max_target_step": 244,
+            "n_train_pairs": 47763,
+            "validation_rmse": 7.5139,
+            "validation_selection_log": [
+              {
+                "candidate": "Ridge_a1.0",
+                "val_rmse": 8.1645,
+                "val_mae": 4.7184,
+                "val_r2": 0.8849
+              },
+              {
+                "candidate": "Ridge_a10.0",
+                "val_rmse": 8.1641,
+                "val_mae": 4.7187,
+                "val_r2": 0.8849
+              },
+              {
+                "candidate": "XGBoost_d4_lr0.05",
+                "val_rmse": 7.6582,
+                "val_mae": 4.2834,
+                "val_r2": 0.8988
+              },
+              {
+                "candidate": "XGBoost_d5_lr0.05",
+                "val_rmse": 7.5139,
+                "val_mae": 4.1288,
+                "val_r2": 0.9025
+              }
+            ]
+          },
+          "calibration_params": {
+            "threshold": 16.561918681586747,
+            "median_cal": 2.174968595552544,
+            "scale_cal": 18.170393124557883,
+            "target_tail_rate": 0.05,
+            "n_cal_rows": 11142,
+            "n_cal_timestamps": 57
+          },
+          "runtime_ms": {
+            "fit_ms": 2771.95,
+            "calibrate_ms": 221.67,
+            "score_full_cohort_ms": 547.83,
+            "inference_ms_per_1k_rows": 6.223
+          },
+          "splits": {
+            "val": {
+              "split": "val",
+              "total_rows": 11199,
+              "valid_scored_rows": 11070,
+              "insufficient_history_rows": 129,
+              "scored_coverage_pct": 98.85,
+              "threshold": 16.561918681586747,
+              "flagged_count": 461,
+              "detection_rate_pct": 4.164,
+              "nominal_tail_rate_pct": 5.0,
+              "rate_drift_vs_nominal_pct": -0.836,
+              "flagged_surge_count": 268,
+              "flagged_drop_count": 193,
+              "flagged_surge_share_pct": 58.13,
+              "unique_vms_scored": 199,
+              "vms_with_at_least_one_anomaly": 80,
+              "pct_vms_affected": 40.2,
+              "score_distribution": {
+                "mean": 4.128623,
+                "std": 6.292022,
+                "min": 0.000163,
+                "median": 2.109861,
+                "p75": 4.68589,
+                "p90": 9.515344,
+                "p95": 15.042225,
+                "p99": 32.924686,
+                "max": 81.953768
+              },
+              "severity_distribution": {
+                "mean": 0.080992,
+                "p95": 0.447185,
+                "mean_when_flagged": 0.688241
+              },
+              "temporal_behavior": {
+                "distinct_timestamps": 57,
+                "per_ts_rate_mean_pct": 4.161,
+                "per_ts_rate_std_pct": 1.617,
+                "per_ts_rate_max_pct": 11.856,
+                "peak_step_index": 252,
+                "peak_timestamp_sec": 75600
+              }
+            },
+            "cal": {
+              "split": "cal",
+              "total_rows": 11186,
+              "valid_scored_rows": 11142,
+              "insufficient_history_rows": 44,
+              "scored_coverage_pct": 99.61,
+              "threshold": 16.561918681586747,
+              "flagged_count": 556,
+              "detection_rate_pct": 4.99,
+              "nominal_tail_rate_pct": 5.0,
+              "rate_drift_vs_nominal_pct": -0.01,
+              "flagged_surge_count": 331,
+              "flagged_drop_count": 225,
+              "flagged_surge_share_pct": 59.53,
+              "unique_vms_scored": 198,
+              "vms_with_at_least_one_anomaly": 88,
+              "pct_vms_affected": 44.44,
+              "score_distribution": {
+                "mean": 4.407619,
+                "std": 6.813418,
+                "min": 4.6e-05,
+                "median": 2.174969,
+                "p75": 4.964474,
+                "p90": 10.038871,
+                "p95": 16.531556,
+                "p99": 34.732312,
+                "max": 82.844888
+              },
+              "severity_distribution": {
+                "mean": 0.088233,
+                "p95": 0.498945,
+                "mean_when_flagged": 0.693606
+              },
+              "temporal_behavior": {
+                "distinct_timestamps": 57,
+                "per_ts_rate_mean_pct": 4.988,
+                "per_ts_rate_std_pct": 1.428,
+                "per_ts_rate_max_pct": 10.204,
+                "peak_step_index": 346,
+                "peak_timestamp_sec": 103800
+              }
+            },
+            "test": {
+              "split": "test",
+              "total_rows": 13387,
+              "valid_scored_rows": 13359,
+              "insufficient_history_rows": 28,
+              "scored_coverage_pct": 99.79,
+              "threshold": 16.561918681586747,
+              "flagged_count": 482,
+              "detection_rate_pct": 3.608,
+              "nominal_tail_rate_pct": 5.0,
+              "rate_drift_vs_nominal_pct": -1.392,
+              "flagged_surge_count": 283,
+              "flagged_drop_count": 199,
+              "flagged_surge_share_pct": 58.71,
+              "unique_vms_scored": 195,
+              "vms_with_at_least_one_anomaly": 59,
+              "pct_vms_affected": 30.26,
+              "score_distribution": {
+                "mean": 3.797442,
+                "std": 6.039768,
+                "min": 0.000175,
+                "median": 1.846943,
+                "p75": 4.259438,
+                "p90": 8.817751,
+                "p95": 13.401342,
+                "p99": 31.251368,
+                "max": 80.587376
+              },
+              "severity_distribution": {
+                "mean": 0.072051,
+                "p95": 0.390158,
+                "mean_when_flagged": 0.687554
+              },
+              "temporal_behavior": {
+                "distinct_timestamps": 69,
+                "per_ts_rate_mean_pct": 3.609,
+                "per_ts_rate_std_pct": 1.125,
+                "per_ts_rate_max_pct": 5.914,
+                "peak_step_index": 445,
+                "peak_timestamp_sec": 133500
+              }
+            }
+          }
+        }
+      },
+      "cross_detector_agreement_test": {
+        "split": "test",
+        "detectors": [
+          "forecast_residual",
+          "isolation_forest",
+          "rolling_mad"
+        ],
+        "pairwise": {
+          "forecast_residual__vs__isolation_forest": {
+            "common_rows": 13345,
+            "both_flagged": 211,
+            "either_flagged": 740,
+            "jaccard_overlap": 0.2851,
+            "spearman_score_corr": 0.3174
+          },
+          "forecast_residual__vs__rolling_mad": {
+            "common_rows": 13345,
+            "both_flagged": 160,
+            "either_flagged": 927,
+            "jaccard_overlap": 0.1726,
+            "spearman_score_corr": 0.3628
+          },
+          "isolation_forest__vs__rolling_mad": {
+            "common_rows": 13345,
+            "both_flagged": 139,
+            "either_flagged": 935,
+            "jaccard_overlap": 0.1487,
+            "spearman_score_corr": -0.0351
+          }
+        },
+        "consensus": {
+          "common_scored_rows": 13345,
+          "ge_1_detector_flagged_count": 1123,
+          "ge_1_detector_flagged_pct": 8.415,
+          "ge_2_detectors_consensus_count": 356,
+          "ge_2_detectors_consensus_pct": 2.668,
+          "all_3_detectors_unanimous_count": 77,
+          "all_3_detectors_unanimous_pct": 0.577
+        }
+      },
+      "cross_detector_agreement_cal": {
+        "split": "cal",
+        "detectors": [
+          "forecast_residual",
+          "isolation_forest",
+          "rolling_mad"
+        ],
+        "pairwise": {
+          "forecast_residual__vs__isolation_forest": {
+            "common_rows": 11120,
+            "both_flagged": 245,
+            "either_flagged": 857,
+            "jaccard_overlap": 0.2859,
+            "spearman_score_corr": 0.3614
+          },
+          "forecast_residual__vs__rolling_mad": {
+            "common_rows": 11120,
+            "both_flagged": 172,
+            "either_flagged": 934,
+            "jaccard_overlap": 0.1842,
+            "spearman_score_corr": 0.4187
+          },
+          "isolation_forest__vs__rolling_mad": {
+            "common_rows": 11120,
+            "both_flagged": 134,
+            "either_flagged": 972,
+            "jaccard_overlap": 0.1379,
+            "spearman_score_corr": 0.0369
+          }
+        },
+        "consensus": {
+          "common_scored_rows": 11120,
+          "ge_1_detector_flagged_count": 1165,
+          "ge_1_detector_flagged_pct": 10.477,
+          "ge_2_detectors_consensus_count": 433,
+          "ge_2_detectors_consensus_pct": 3.894,
+          "all_3_detectors_unanimous_count": 59,
+          "all_3_detectors_unanimous_pct": 0.531
+        }
+      },
+      "synthetic_sensitivity_validation": {
+        "disclaimer": "SYNTHETIC PERTURBATION SENSITIVITY HARNESS ONLY \u2014 injected into an isolated in-memory copy without altering original datasets. Measures detector sensitivity to controlled spikes/shifts/drops; NOT real-world ground-truth Azure anomaly accuracy.",
+        "eval_step_range": [
+          377,
+          445
+        ],
+        "archetypes": {
+          "point_spike_plus25": {
+            "delta_cpu_pct": 25.0,
+            "duration_steps": 1,
+            "injected_onset_events": 40,
+            "injected_total_vm_steps": 40,
+            "clean_eval_rows": 13387,
+            "perturbed_eval_rows": 13387,
+            "detectors": {
+              "isolation_forest": {
+                "onset_events_evaluated": 40,
+                "onset_detection_sensitivity_pct": 5.0,
+                "all_perturbed_steps_evaluated": 40,
+                "all_perturbed_steps_detection_pct": 5.0,
+                "onset_mean_score": 0.4953,
+                "clean_baseline_mean_score": 0.4397,
+                "score_lift_ratio": 1.13,
+                "standardized_effect_z": 0.98,
+                "onset_mean_severity": 0.257
+              },
+              "rolling_mad": {
+                "onset_events_evaluated": 40,
+                "onset_detection_sensitivity_pct": 87.5,
+                "all_perturbed_steps_evaluated": 40,
+                "all_perturbed_steps_detection_pct": 87.5,
+                "onset_mean_score": 11.5839,
+                "clean_baseline_mean_score": 1.3025,
+                "score_lift_ratio": 8.89,
+                "standardized_effect_z": 2.71,
+                "onset_mean_severity": 0.6632
+              },
+              "forecast_residual": {
+                "onset_events_evaluated": 40,
+                "onset_detection_sensitivity_pct": 92.5,
+                "all_perturbed_steps_evaluated": 40,
+                "all_perturbed_steps_detection_pct": 92.5,
+                "onset_mean_score": 23.5075,
+                "clean_baseline_mean_score": 3.7974,
+                "score_lift_ratio": 6.19,
+                "standardized_effect_z": 3.26,
+                "onset_mean_severity": 0.6439
+              }
+            }
+          },
+          "point_spike_plus50": {
+            "delta_cpu_pct": 50.0,
+            "duration_steps": 1,
+            "injected_onset_events": 40,
+            "injected_total_vm_steps": 40,
+            "clean_eval_rows": 13387,
+            "perturbed_eval_rows": 13387,
+            "detectors": {
+              "isolation_forest": {
+                "onset_events_evaluated": 40,
+                "onset_detection_sensitivity_pct": 22.5,
+                "all_perturbed_steps_evaluated": 40,
+                "all_perturbed_steps_detection_pct": 22.5,
+                "onset_mean_score": 0.5561,
+                "clean_baseline_mean_score": 0.4397,
+                "score_lift_ratio": 1.26,
+                "standardized_effect_z": 2.05,
+                "onset_mean_severity": 0.4716
+              },
+              "rolling_mad": {
+                "onset_events_evaluated": 40,
+                "onset_detection_sensitivity_pct": 95.0,
+                "all_perturbed_steps_evaluated": 40,
+                "all_perturbed_steps_detection_pct": 95.0,
+                "onset_mean_score": 21.3971,
+                "clean_baseline_mean_score": 1.3025,
+                "score_lift_ratio": 16.43,
+                "standardized_effect_z": 5.3,
+                "onset_mean_severity": 0.812
+              },
+              "forecast_residual": {
+                "onset_events_evaluated": 40,
+                "onset_detection_sensitivity_pct": 100.0,
+                "all_perturbed_steps_evaluated": 40,
+                "all_perturbed_steps_detection_pct": 100.0,
+                "onset_mean_score": 48.4668,
+                "clean_baseline_mean_score": 3.7974,
+                "score_lift_ratio": 12.76,
+                "standardized_effect_z": 7.4,
+                "onset_mean_severity": 0.9103
+              }
+            }
+          },
+          "sustained_shift_plus30_4steps": {
+            "delta_cpu_pct": 30.0,
+            "duration_steps": 4,
+            "injected_onset_events": 40,
+            "injected_total_vm_steps": 160,
+            "clean_eval_rows": 13387,
+            "perturbed_eval_rows": 13387,
+            "detectors": {
+              "isolation_forest": {
+                "onset_events_evaluated": 40,
+                "onset_detection_sensitivity_pct": 5.0,
+                "all_perturbed_steps_evaluated": 160,
+                "all_perturbed_steps_detection_pct": 7.5,
+                "onset_mean_score": 0.5023,
+                "clean_baseline_mean_score": 0.4397,
+                "score_lift_ratio": 1.14,
+                "standardized_effect_z": 1.1,
+                "onset_mean_severity": 0.282
+              },
+              "rolling_mad": {
+                "onset_events_evaluated": 40,
+                "onset_detection_sensitivity_pct": 95.0,
+                "all_perturbed_steps_evaluated": 160,
+                "all_perturbed_steps_detection_pct": 90.0,
+                "onset_mean_score": 12.7661,
+                "clean_baseline_mean_score": 1.3025,
+                "score_lift_ratio": 9.8,
+                "standardized_effect_z": 3.02,
+                "onset_mean_severity": 0.6947
+              },
+              "forecast_residual": {
+                "onset_events_evaluated": 40,
+                "onset_detection_sensitivity_pct": 97.5,
+                "all_perturbed_steps_evaluated": 160,
+                "all_perturbed_steps_detection_pct": 34.38,
+                "onset_mean_score": 29.0476,
+                "clean_baseline_mean_score": 3.7974,
+                "score_lift_ratio": 7.65,
+                "standardized_effect_z": 4.18,
+                "onset_mean_severity": 0.7291
+              }
+            }
+          },
+          "sudden_drop_minus35": {
+            "delta_cpu_pct": -35.0,
+            "duration_steps": 1,
+            "injected_onset_events": 40,
+            "injected_total_vm_steps": 40,
+            "clean_eval_rows": 13387,
+            "perturbed_eval_rows": 13387,
+            "detectors": {
+              "isolation_forest": {
+                "onset_events_evaluated": 40,
+                "onset_detection_sensitivity_pct": 32.5,
+                "all_perturbed_steps_evaluated": 40,
+                "all_perturbed_steps_detection_pct": 32.5,
+                "onset_mean_score": 0.5391,
+                "clean_baseline_mean_score": 0.4397,
+                "score_lift_ratio": 1.23,
+                "standardized_effect_z": 1.75,
+                "onset_mean_severity": 0.4208
+              },
+              "rolling_mad": {
+                "onset_events_evaluated": 40,
+                "onset_detection_sensitivity_pct": 75.0,
+                "all_perturbed_steps_evaluated": 40,
+                "all_perturbed_steps_detection_pct": 75.0,
+                "onset_mean_score": 9.6942,
+                "clean_baseline_mean_score": 1.3025,
+                "score_lift_ratio": 7.44,
+                "standardized_effect_z": 2.21,
+                "onset_mean_severity": 0.5518
+              },
+              "forecast_residual": {
+                "onset_events_evaluated": 40,
+                "onset_detection_sensitivity_pct": 85.0,
+                "all_perturbed_steps_evaluated": 40,
+                "all_perturbed_steps_detection_pct": 85.0,
+                "onset_mean_score": 27.7601,
+                "clean_baseline_mean_score": 3.7974,
+                "score_lift_ratio": 7.31,
+                "standardized_effect_z": 3.97,
+                "onset_mean_severity": 0.6771
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
