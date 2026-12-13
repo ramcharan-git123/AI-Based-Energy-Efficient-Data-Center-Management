@@ -20,6 +20,7 @@ Also implements:
 from __future__ import annotations
 
 import logging
+import math
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -44,12 +45,14 @@ from ml.forecasting.models import QuantileXGBoostForecaster, XGBoostForecaster
 from optimization.algorithms.base import BaseOptimizer
 from optimization.algorithms.bfd import BFDOptimizer
 from optimization.algorithms.ffd import FFDOptimizer
+from optimization.algorithms.predictive import PredictiveEnergyAwareOptimizer
 from optimization.algorithms.static import StaticAllocationOptimizer
 from optimization.algorithms.threshold import ThresholdConsolidationOptimizer
 from optimization.algorithms.uncertainty_anomaly import (
     UncertaintyAnomalyConfig,
     UncertaintyAnomalyOptimizer,
 )
+from optimization.metrics.sla_metrics import PDMAssumptions, SLAMetricsTracker
 from optimization.models import MultiObjectiveWeights
 from optimization.multi_objective import MultiObjectiveEvaluator, NormalizationReferences
 from simulation.core import DataCenterSimulator
@@ -376,6 +379,91 @@ def preindex_forecast_provider(
     return cache
 
 
+def build_predictive_baseline_context(
+    h1_records: dict[str, Any],
+    vms: dict[str, VirtualMachine],
+    upper_bound_mode: str = "uncalibrated_heuristic",
+    expected_step_index: int | None = None,
+) -> dict[str, Any]:
+    """Adapt Task 7 h=1 forecasts into PredictiveEnergyAwareOptimizer's P50/P90 utilization format.
+
+    Args:
+        h1_records: Mapping of vm_id -> UnifiedPredictionRecord at decision time t (h=1).
+        vms: Active VMs for causal fallback when a VM lacks a valid forecast record.
+        upper_bound_mode:
+            - 'uncalibrated_heuristic' (default): uses Task 7 point predicted_cpu/100 as P50 and
+              an explicit uncalibrated +20% heuristic margin min(1.0, P50 * 1.20) as P90.
+            - 'calibrated_upper': uses Task 7 calibrated upper_bound/100 as P90. Positive infinite
+              conformal upper bounds map conservatively to utilization 1.0 (full vCPU bound).
+              NaN, negative infinity, or missing upper bounds fall back to the heuristic margin,
+              increment calibrated_fallback_count, and mark predictive_baseline_calibrated=False.
+        expected_step_index: Optional causal step-index guard; if supplied, verifies every
+            consumed record matches step_index == expected_step_index and horizon_steps == 1.
+    """
+    if upper_bound_mode not in ("uncalibrated_heuristic", "calibrated_upper"):
+        raise ValueError(
+            f"Unsupported upper_bound_mode '{upper_bound_mode}'. "
+            "Expected 'uncalibrated_heuristic' or 'calibrated_upper'."
+        )
+
+    p50_map: dict[str, float] = {}
+    p90_map: dict[str, float] = {}
+    calibrated_fallback_count = 0
+    missing_forecast_fallback_count = 0
+    infinite_upper_bound_count = 0
+
+    for vm_id, vm in vms.items():
+        rec = h1_records.get(vm_id)
+        if rec is not None and expected_step_index is not None:
+            rec_step = getattr(rec, "step_index", None)
+            rec_horizon = getattr(rec, "horizon_steps", None)
+            if rec_step != expected_step_index or (rec_horizon is not None and rec_horizon != 1):
+                raise ValueError(
+                    f"Causal forecast mismatch for VM '{vm_id}': expected "
+                    f"(step_index={expected_step_index}, horizon_steps=1), got "
+                    f"(step_index={rec_step}, horizon_steps={rec_horizon})."
+                )
+
+        if rec is not None and math.isfinite(float(rec.predicted_cpu)):
+            u50 = min(1.0, max(0.0, float(rec.predicted_cpu) / 100.0))
+            if upper_bound_mode == "calibrated_upper":
+                ub_raw = getattr(rec, "upper_bound", None)
+                ub_val = float(ub_raw) if ub_raw is not None else math.nan
+                if math.isinf(ub_val) and ub_val > 0.0:
+                    # Positive infinite conformal upper bound maps conservatively to full vCPU (1.0)
+                    u90 = 1.0
+                    infinite_upper_bound_count += 1
+                elif math.isfinite(ub_val):
+                    u90 = min(1.0, max(u50, ub_val / 100.0))
+                else:
+                    # NaN, -inf, or missing upper_bound -> heuristic fallback; do NOT claim calibrated
+                    u90 = min(1.0, u50 * 1.20)
+                    calibrated_fallback_count += 1
+            else:
+                u90 = min(1.0, u50 * 1.20)
+        else:
+            u50 = min(1.0, max(0.0, float(vm.current_cpu_utilization)))
+            u90 = min(1.0, u50 * 1.20)
+            missing_forecast_fallback_count += 1
+            if upper_bound_mode == "calibrated_upper":
+                calibrated_fallback_count += 1
+
+        p50_map[vm_id] = u50
+        p90_map[vm_id] = u90
+
+    is_fully_calibrated = upper_bound_mode == "calibrated_upper" and calibrated_fallback_count == 0
+    return {
+        "forecasts": {"p50": p50_map, "p90": p90_map},
+        "forecast_unit": "utilization",
+        "predictive_baseline_calibrated": is_fully_calibrated,
+        "predictive_baseline_has_heuristic_fallback": not is_fully_calibrated,
+        "predictive_upper_bound_mode": upper_bound_mode,
+        "calibrated_fallback_count": calibrated_fallback_count,
+        "missing_forecast_fallback_count": missing_forecast_fallback_count,
+        "infinite_upper_bound_count": infinite_upper_bound_count,
+    }
+
+
 def run_single_algorithm_simulation(
     optimizer: BaseOptimizer,
     window_data: dict[str, Any],
@@ -388,6 +476,8 @@ def run_single_algorithm_simulation(
     evaluator: MultiObjectiveEvaluator | None = None,
     record_timeseries: bool = False,
     preindexed_predictions: dict[tuple[int, int, str], dict[str, Any]] | None = None,
+    pdm_assumptions: PDMAssumptions | None = None,
+    predictive_upper_bound_mode: str = "uncalibrated_heuristic",
 ) -> dict[str, Any]:
     """Execute one deterministic, strictly causal simulation run for a single optimizer.
 
@@ -494,6 +584,11 @@ def run_single_algorithm_simulation(
     anomaly_cpu_violated_host_steps = 0
     anomaly_cpu_overload_mag = 0.0
 
+    sla_tracker = SLAMetricsTracker(
+        assumptions=pdm_assumptions
+        or PDMAssumptions(time_step_seconds=float(hardware_spec.time_step_seconds))
+    )
+
     timeseries: list[dict[str, Any]] = []
 
     for step_idx in eval_steps:
@@ -535,6 +630,18 @@ def run_single_algorithm_simulation(
             for vm_id, rec in mh_primary.get(1, {}).items():
                 anom_flags_t[vm_id] = bool(rec.anomaly_flag)
 
+        # Adapt Task 7 h=1 forecasts into P50/P90 utilization format for PredictiveEnergyAwareOptimizer
+        if isinstance(optimizer, PredictiveEnergyAwareOptimizer):
+            h1_recs = workload_context.get("multi_horizon_predictions", {}).get(1, {})
+            workload_context.update(
+                build_predictive_baseline_context(
+                    h1_records=h1_recs,
+                    vms=vms,
+                    upper_bound_mode=predictive_upper_bound_mode,
+                    expected_step_index=step_idx,
+                )
+            )
+
         # 3. Compute & apply optimization plan at decision time t
         plan = optimizer.optimize_step(
             cluster=sim.cluster,
@@ -549,7 +656,13 @@ def run_single_algorithm_simulation(
         attempted_placements += step_attempted
         feasible_placements += step_feasible
 
+        alloc_hist_before = len(sim.allocation_manager.allocation_history)
         optimizer.apply_plan(sim, plan)
+        succeeded_migrated_vm_ids = [
+            rec.vm_id
+            for rec in sim.allocation_manager.allocation_history[alloc_hist_before:]
+            if rec.action == "MIGRATE" and rec.success
+        ]
 
         # 4. Verify hard physical & conservation invariants post-plan
         sim.verify_vm_conservation(
@@ -586,6 +699,15 @@ def run_single_algorithm_simulation(
         next_loads = step_cpu_map.get(step_idx + 1, current_loads_t)
         realized_next = {vm_id: next_loads.get(vm_id, 0.0) for vm_id in vms}
         step_metrics = sim.step(vm_load_updates=realized_next)
+
+        # Record realized t+1 SLA & migration degradation metrics (ACTIVE hosts during step only)
+        sla_tracker.record_step(
+            cluster=sim.cluster,
+            vms=vms,
+            migrated_vm_ids=succeeded_migrated_vm_ids,
+            host_anomaly_flags=host_has_anom_t,
+            active_host_ids_for_step=set(host_has_anom_t.keys()),
+        )
 
         # 6. Stratified actual CPU & RAM SLA evaluation (normal vs anomaly-flagged hosts)
         step_actual_overload = step_metrics.cpu_oversubscribed_hosts > 0
@@ -759,6 +881,8 @@ def run_single_algorithm_simulation(
         "unplaced_vm_count": int(unplaced_vms),
         "scalarized_fitness": float(fitness),
         "constraint_violations": int(constraint_violations),
+        # Standard SLA & PDM metrics (Task 10A.2: measured outcomes vs modeling assumptions)
+        "sla_metrics": sla_tracker.compute(total_energy_kwh=total_energy),
     }
 
     if record_timeseries:
@@ -1029,6 +1153,8 @@ def run_test_comparison_and_ablation(
     cluster_size: int,
     hardware_spec: Phase2HardwareSpec,
     power_profile: ServerPowerProfile,
+    include_predictive_baseline: bool = False,
+    pdm_assumptions: PDMAssumptions | None = None,
 ) -> dict[str, Any]:
     """Execute final untouched Test comparison (5 baselines + 4 ablations + 3 interval strategies)."""
     eval_steps = test_window_data["eval_steps"]
@@ -1055,6 +1181,7 @@ def run_test_comparison_and_ablation(
         nominal_coverage=selected_proposed_config.nominal_coverage,
         record_timeseries=True,
         preindexed_predictions=test_preidx,
+        pdm_assumptions=pdm_assumptions,
     )
     test_ref_energy = static_res["total_energy_kwh"]
     test_evaluator = MultiObjectiveEvaluator(
@@ -1078,6 +1205,20 @@ def run_test_comparison_and_ablation(
                 lower_threshold=selected_threshold_params["lower_threshold"],
             ),
         ),
+    ]
+    if include_predictive_baseline:
+        # Inherits validation-selected headroom, migration penalty, and horizon from Proposed
+        # for apples-to-apples comparison (no separate predictive-baseline grid search; zero test tuning).
+        pred_opt = PredictiveEnergyAwareOptimizer(
+            evaluator=test_evaluator,
+            sla_target_headroom=selected_proposed_config.cpu_safety_margin,
+            migration_penalty_factor=selected_proposed_config.migration_penalty_factor,
+            horizon_hours=selected_proposed_config.horizon_hours,
+            migration_energy_kwh=hardware_spec.assumed_migration_energy_kwh,
+        )
+        pred_opt.name = "Predictive Energy-Aware (Uncalibrated P50/1.2x)"
+        competitors.append(("predictive_uncalibrated", pred_opt))
+    competitors.append(
         (
             "proposed",
             UncertaintyAnomalyOptimizer(
@@ -1085,8 +1226,8 @@ def run_test_comparison_and_ablation(
                 evaluator=test_evaluator,
                 name="Proposed (Uncertainty + Anomaly MO)",
             ),
-        ),
-    ]
+        )
+    )
 
     main_results: dict[str, dict[str, Any]] = {"static": static_res}
     for key, opt in competitors:
@@ -1102,6 +1243,7 @@ def run_test_comparison_and_ablation(
             evaluator=test_evaluator,
             record_timeseries=True,
             preindexed_predictions=test_preidx,
+            pdm_assumptions=pdm_assumptions,
         )
 
     # 3. 4-Variant Ablation Study (identical hyperparameters; isolating uncertainty & anomaly)
@@ -1145,6 +1287,7 @@ def run_test_comparison_and_ablation(
             evaluator=test_evaluator,
             record_timeseries=False,
             preindexed_predictions=test_preidx,
+            pdm_assumptions=pdm_assumptions,
         )
 
     # 4. Conformal Interval Strategy Comparison (Split-Conformal vs CQR vs Hybrid)
@@ -1168,6 +1311,7 @@ def run_test_comparison_and_ablation(
             evaluator=test_evaluator,
             record_timeseries=False,
             preindexed_predictions=test_preidx,
+            pdm_assumptions=pdm_assumptions,
         )
 
     return {
