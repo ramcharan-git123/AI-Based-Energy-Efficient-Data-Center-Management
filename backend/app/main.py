@@ -1,14 +1,19 @@
 """FastAPI Application Entry Point."""
 
+import math
 from pathlib import Path
+from typing import Any
 
 from fastapi import FastAPI, Request, status
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend.app.api.v1.consolidation import router as consolidation_router
 from backend.app.api.v1.dashboard import router as dashboard_router
+from backend.app.api.v1.phase2 import router as phase2_router
 from backend.app.core.config import settings
 from backend.app.core.exceptions import DataCenterException, DatasetNotFoundError
 from backend.app.core.logging import get_logger
@@ -35,6 +40,7 @@ app.add_middleware(
 # Mount API Routers
 app.include_router(consolidation_router, prefix="/api/v1")
 app.include_router(dashboard_router, prefix="/api/v1")
+app.include_router(phase2_router, prefix="/api/v1")
 
 # Mount Static UI Distribution if built
 frontend_dist = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
@@ -45,6 +51,32 @@ if frontend_dist.exists() and (frontend_dist / "index.html").exists():
     async def serve_root_dashboard() -> FileResponse:
         """Serve built React dashboard SPA at root path."""
         return FileResponse(frontend_dist / "index.html")
+
+
+def _sanitize_non_finite_json(value: Any) -> Any:
+    """Recursively convert non-finite floats (NaN/Inf) to strings for RFC-8259 JSON errors."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return str(value)
+    if isinstance(value, dict):
+        return {k: _sanitize_non_finite_json(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_sanitize_non_finite_json(item) for item in value]
+    return value
+
+
+@app.exception_handler(RequestValidationError)
+async def request_validation_error_handler(
+    request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    """Return 422 validation errors safely even when requests include raw NaN/Inf floats."""
+    encoded = jsonable_encoder(
+        exc.errors(),
+        custom_encoder={float: lambda v: str(v) if not math.isfinite(v) else v},
+    )
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        content={"detail": _sanitize_non_finite_json(encoded)},
+    )
 
 
 @app.exception_handler(DatasetNotFoundError)
