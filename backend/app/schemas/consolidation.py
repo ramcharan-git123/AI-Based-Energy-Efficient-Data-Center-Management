@@ -158,6 +158,11 @@ class VMPlacementResultSchema(BaseModel):
     predicted_p90_pct: float
 
 
+class InitialVMPlacementSchema(BaseModel):
+    vm_id: str
+    host_id: str
+
+
 class TimeSeriesPointSchema(BaseModel):
     step_index: int
     time_label: str
@@ -172,12 +177,21 @@ class TimeSeriesPointSchema(BaseModel):
     optimized_cumulative_kwh: float
     active_servers: int
     off_servers: int
+    optimized_step_energy_kwh: float
+    optimized_running_energy_kwh: float
+    optimized_migration_energy_kwh: float
+    optimized_transition_energy_kwh: float
+    mean_cpu_utilization_pct: float
+    mean_ram_utilization_pct: float
+    cpu_overload_host_count: int
+    ram_overload_host_count: int
 
 
 class ConsolidationRunResponse(BaseModel):
     summary: ConsolidationSummarySchema
     prediction: PredictionDiagnosticSchema
     hardware_profile: HardwareProfileOutputSchema
+    initial_vm_placements: list[InitialVMPlacementSchema]
     servers: list[ServerNodeResultSchema]
     vm_placements: list[VMPlacementResultSchema]
     timeseries: list[TimeSeriesPointSchema]

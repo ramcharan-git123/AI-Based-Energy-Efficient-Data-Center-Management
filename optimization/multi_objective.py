@@ -59,12 +59,13 @@ class MultiObjectiveEvaluator:
         sla_violation_magnitude: float,
         migration_count: int,
         transition_count: int,
-        active_hosts: int,
+        active_hosts: float,
         total_hosts: int,
     ) -> float:
         """Calculate the scalarized multi-objective cost score.
 
         Lower score represents superior multi-objective performance.
+        Accepts float active_hosts (mean active servers) without integer truncation.
         """
         # Normalized objective dimensions (clamped >= 0)
         norm_e = max(0.0, total_energy_kwh / max(1e-4, self.references.e_ref_kwh))
@@ -73,7 +74,7 @@ class MultiObjectiveEvaluator:
         )
         norm_m = max(0.0, migration_count / max(1e-4, self.references.migrations_ref))
         norm_t = max(0.0, transition_count / max(1e-4, self.references.transitions_ref))
-        norm_h = max(0.0, active_hosts / max(1, total_hosts))
+        norm_h = max(0.0, float(active_hosts) / max(1, total_hosts))
 
         fitness = (
             self.weights.w_energy * norm_e
@@ -87,15 +88,20 @@ class MultiObjectiveEvaluator:
 
     @staticmethod
     def verify_capacity_constraints(host: HostServer, candidate_vm: VirtualMachine) -> bool:
-        """Enforce hard physical host capacity constraints (CPU and RAM)."""
-        # Disallow placement if host is OFF or STANDBY
-        if host.state in (HostPowerState.OFF, HostPowerState.STANDBY):
+        """Enforce hard host capacity constraints (CPU with explicit overcommit, strict zero RAM overcommit)."""
+        if host.state != HostPowerState.ACTIVE:
+            return False
+
+        if candidate_vm.requested_cpu > host.cpu_capacity + 1e-7:
+            return False
+        if candidate_vm.requested_memory > host.memory_capacity + 1e-7:
             return False
 
         current_cpu_alloc = host.get_cpu_allocated()
         current_mem_alloc = host.get_memory_allocated()
+        max_cpu_alloc = host.cpu_capacity * max(1.0, host.cpu_overcommit_ratio)
 
-        cpu_fits = (current_cpu_alloc + candidate_vm.requested_cpu) <= (host.cpu_capacity + 1e-7)
+        cpu_fits = (current_cpu_alloc + candidate_vm.requested_cpu) <= (max_cpu_alloc + 1e-7)
         mem_fits = (current_mem_alloc + candidate_vm.requested_memory) <= (
             host.memory_capacity + 1e-7
         )
@@ -129,8 +135,8 @@ class MultiObjectiveEvaluator:
     def calculate_transition_energy_kwh(
         from_state: HostPowerState,
         to_state: HostPowerState,
-        p_idle: float = 80.5,
-        p_max: float = 220.0,
+        p_idle: float = 55.0,
+        p_max: float = 469.0,
     ) -> float:
         """Calculate state transition energy overhead in kWh."""
         _, joules = calculate_state_transition_penalty(

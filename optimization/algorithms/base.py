@@ -75,13 +75,16 @@ class BaseOptimizer(ABC):
                 reason=action.reason,
             )
 
-        # 3. Execute power-down transitions only when host has zero remaining VMs
+        # 3. Execute power-down transitions only when host is ACTIVE and has zero remaining VMs
         for transition in plan.transitions:
             if transition.target_state == HostPowerState.ACTIVE:
                 continue
             host = simulator.cluster.get_host(transition.host_id)
+            if host.state == HostPowerState.STARTING:
+                continue
             if (
-                transition.target_state in (HostPowerState.STANDBY, HostPowerState.OFF)
+                transition.target_state
+                in (HostPowerState.STANDBY, HostPowerState.LOW_POWER, HostPowerState.OFF)
                 and host.allocated_vms
             ):
                 logger.warning(

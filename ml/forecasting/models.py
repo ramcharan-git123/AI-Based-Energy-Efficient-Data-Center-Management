@@ -208,21 +208,33 @@ class QuantileXGBoostForecaster(BaseForecaster):
         colsample_bytree: float = 0.8,
         random_state: int = 42,
         n_jobs: int = -1,
+        alpha_low: float = 0.10,
+        alpha_high: float = 0.90,
+        reg_lambda: float = 1.0,
+        min_child_weight: float = 1.0,
     ) -> None:
         super().__init__(name="QuantileXGBoost (Proposed)")
+        if not (0.0 < alpha_low < 0.5 < alpha_high < 1.0):
+            raise ValueError(
+                f"Require 0 < alpha_low < 0.5 < alpha_high < 1, got ({alpha_low}, {alpha_high})."
+            )
+        self.alpha_low = alpha_low
+        self.alpha_high = alpha_high
         self.params: dict[str, Any] = {
             "n_estimators": n_estimators,
             "max_depth": max_depth,
             "learning_rate": learning_rate,
             "subsample": subsample,
             "colsample_bytree": colsample_bytree,
+            "reg_lambda": reg_lambda,
+            "min_child_weight": min_child_weight,
             "random_state": random_state,
             "n_jobs": n_jobs,
             "objective": "reg:quantileerror",
         }
-        self.model_p10 = xgb.XGBRegressor(**self.params, quantile_alpha=0.10)
+        self.model_p10 = xgb.XGBRegressor(**self.params, quantile_alpha=alpha_low)
         self.model_p50 = xgb.XGBRegressor(**self.params, quantile_alpha=0.50)
-        self.model_p90 = xgb.XGBRegressor(**self.params, quantile_alpha=0.90)
+        self.model_p90 = xgb.XGBRegressor(**self.params, quantile_alpha=alpha_high)
 
     def fit(
         self, X: pd.DataFrame | np.ndarray, y: pd.Series | np.ndarray
@@ -233,34 +245,46 @@ class QuantileXGBoostForecaster(BaseForecaster):
         self.is_fitted = True
         return self
 
+    def get_quantile_levels(self) -> tuple[float, float, float]:
+        """Return (alpha_low, 0.50, alpha_high), safely handling legacy pickled artifacts."""
+        return (
+            float(getattr(self, "alpha_low", 0.10)),
+            0.50,
+            float(getattr(self, "alpha_high", 0.90)),
+        )
+
     def predict(self, X: pd.DataFrame | np.ndarray) -> np.ndarray:
         """Return calibrated P50 median point prediction."""
         quantiles = self.predict_quantiles(X)
         return quantiles["p50"]
 
     def predict_quantiles(self, X: pd.DataFrame | np.ndarray) -> dict[str, np.ndarray]:
-        """Generate calibrated P10, P50, P90 predictions and prediction interval width.
+        """Generate non-crossing lower, median, and upper quantile predictions.
 
-        Post-processes raw predictions to strictly enforce P10 <= P50 <= P90 (no crossing).
+        Returns generic keys 'q_low' and 'q_high' reflecting the configured
+        (alpha_low, alpha_high) levels, while retaining 'p10' and 'p90' as
+        backward-compatibility aliases for existing callers and Phase 1/Task 2 code.
         """
         if not self.is_fitted:
             raise RuntimeError(f"Model {self.name} is not fitted yet.")
 
-        raw_p10 = np.clip(self.model_p10.predict(X), 0.0, 100.0)
+        raw_low = np.clip(self.model_p10.predict(X), 0.0, 100.0)
         raw_p50 = np.clip(self.model_p50.predict(X), 0.0, 100.0)
-        raw_p90 = np.clip(self.model_p90.predict(X), 0.0, 100.0)
+        raw_high = np.clip(self.model_p90.predict(X), 0.0, 100.0)
 
-        # Monotonic sorting to eliminate quantile crossing
-        p10 = np.minimum(raw_p10, np.minimum(raw_p50, raw_p90))
-        p90 = np.maximum(raw_p90, np.maximum(raw_p10, raw_p50))
-        p50 = np.clip(raw_p50, p10, p90)
+        # Monotonic sorting to eliminate quantile crossing: q_low <= p50 <= q_high
+        q_low = np.minimum(raw_low, np.minimum(raw_p50, raw_high))
+        q_high = np.maximum(raw_high, np.maximum(raw_low, raw_p50))
+        p50 = np.clip(raw_p50, q_low, q_high)
 
-        width = p90 - p10
+        width = q_high - q_low
 
         return {
-            "p10": p10,
+            "q_low": q_low,
+            "q_high": q_high,
+            "p10": q_low,
             "p50": p50,
-            "p90": p90,
+            "p90": q_high,
             "uncertainty_width": width,
         }
 

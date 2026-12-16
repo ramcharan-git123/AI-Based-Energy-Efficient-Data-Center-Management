@@ -1,0 +1,305 @@
+{
+  "metadata": {
+    "report_type": "phase2_task4_dataset_expansion_audit",
+    "project": "AI-Based Energy-Efficient Data Center Management",
+    "research_direction": "Uncertainty-Aware, Anomaly-Informed Multi-Objective Optimization for Energy-Efficient Cloud Data Centers",
+    "git_branch": "phase2/scientific-integrity",
+    "base_commit_hash": "0458d57e05011d5002682bc3cba52367903e0da1",
+    "audit_date_utc": "2026-12-11",
+    "downloads_performed": false,
+    "raw_datasets_modified": false
+  },
+  "system_storage": {
+    "drives": {
+      "D:\\": {
+        "purpose": "Raw datasets (D:\\Main el datasets) and project workspace",
+        "total_gb": 683.59,
+        "used_gb": 42.77,
+        "free_gb": 640.82,
+        "free_pct": 93.74,
+        "status": "AMPLE_SPACE"
+      },
+      "C:\\": {
+        "purpose": "OS, system temp (%TEMP%), and user profile",
+        "total_gb": 268.21,
+        "used_gb": 265.76,
+        "free_gb": 2.45,
+        "free_pct": 0.91,
+        "status": "CRITICAL_LOW_SPACE_DO_NOT_USE_FOR_DOWNLOADS_OR_TEMP"
+      }
+    }
+  },
+  "existing_dataset_inventory": {
+    "raw_directory": "D:\\Main el datasets",
+    "azure_2019_cpu_partitions": {
+      "downloaded_count": 3,
+      "official_total_count": 195,
+      "partitioning_mechanism": "Chronological fixed-row slices (exact 10,000,000 rows per file) sorted monotonically by ascending timestamp; NOT sharded by VM ID",
+      "combined_rows": 30000000,
+      "combined_compressed_mb": 2450.73,
+      "combined_compressed_gib": 2.3933,
+      "combined_uncompressed_mb": 3670.78,
+      "combined_uncompressed_gib": 3.5847,
+      "mean_compressed_gib_per_partition": 0.7978,
+      "mean_uncompressed_gib_per_partition": 1.1949,
+      "mean_compression_ratio": 1.5,
+      "total_unique_vms": 266316,
+      "vms_present_in_all_3_partitions": 221409,
+      "total_unique_timestamps": 134,
+      "timestamp_min_sec": 0,
+      "timestamp_max_sec": 39900,
+      "duration_hours": 11.0833,
+      "sampling_interval_sec": 300,
+      "final_timestamp_truncated": true,
+      "final_timestamp_rows": 31935,
+      "partitions": [
+        {
+          "filename": "trace_data_vm_cpu_readings_vm_cpu_readings-file-1-of-195.csv.gz",
+          "compressed_mb": 816.59,
+          "uncompressed_mb": 1217.81,
+          "rows": 10000000,
+          "unique_vms": 241490,
+          "unique_timestamps": 45,
+          "timestamp_min_sec": 0,
+          "timestamp_max_sec": 13200,
+          "duration_hours": 3.6667,
+          "globally_monotonic": true,
+          "out_of_order_transitions": 0,
+          "invalid_readings": 0,
+          "mean_avg_cpu": 9.6849,
+          "pct_rows_avg_cpu_ge_50": 3.214,
+          "pct_rows_avg_cpu_ge_80": 1.314
+        },
+        {
+          "filename": "trace_data_vm_cpu_readings_vm_cpu_readings-file-2-of-195.csv.gz",
+          "compressed_mb": 817.11,
+          "uncompressed_mb": 1226.46,
+          "rows": 10000000,
+          "unique_vms": 239182,
+          "unique_timestamps": 45,
+          "timestamp_min_sec": 13200,
+          "timestamp_max_sec": 26400,
+          "duration_hours": 3.6667,
+          "globally_monotonic": true,
+          "out_of_order_transitions": 0,
+          "invalid_readings": 0,
+          "mean_avg_cpu": 9.649,
+          "pct_rows_avg_cpu_ge_50": 3.388,
+          "pct_rows_avg_cpu_ge_80": 1.287
+        },
+        {
+          "filename": "trace_data_vm_cpu_readings_vm_cpu_readings-file-3-of-195.csv.gz",
+          "compressed_mb": 817.02,
+          "uncompressed_mb": 1226.5,
+          "rows": 10000000,
+          "unique_vms": 236266,
+          "unique_timestamps": 46,
+          "timestamp_min_sec": 26400,
+          "timestamp_max_sec": 39900,
+          "duration_hours": 3.75,
+          "globally_monotonic": true,
+          "out_of_order_transitions": 0,
+          "invalid_readings": 0,
+          "mean_avg_cpu": 9.2527,
+          "pct_rows_avg_cpu_ge_50": 3.179,
+          "pct_rows_avg_cpu_ge_80": 1.244
+        }
+      ],
+      "pairwise_overlap": {
+        "part1_vs_part2": {
+          "vm_overlap_count": 226472,
+          "vm_jaccard": 0.8909,
+          "timestamp_overlap_count": 1,
+          "overlapping_timestamps_sec": [13200],
+          "duplicate_vm_ts_pairs_at_boundary": 0
+        },
+        "part2_vs_part3": {
+          "vm_overlap_count": 224146,
+          "vm_jaccard": 0.8919,
+          "timestamp_overlap_count": 1,
+          "overlapping_timestamps_sec": [26400],
+          "duplicate_vm_ts_pairs_at_boundary": 0
+        },
+        "part1_vs_part3": {
+          "vm_overlap_count": 221413,
+          "vm_jaccard": 0.8637,
+          "timestamp_overlap_count": 0,
+          "overlapping_timestamps_sec": []
+        }
+      }
+    },
+    "azure_2019_vmtable": {
+      "filename": "trace_data_vmtable_vmtable.csv.gz",
+      "compressed_mb": 417.32,
+      "uncompressed_mb": 783.15,
+      "total_rows": 2695548,
+      "null_count_total": 0,
+      "timestamp_range_sec": [0, 2591400],
+      "duration_days": 29.9931,
+      "observed_3part_vms_matched": 266316,
+      "observed_3part_vms_match_pct": 100.0,
+      "natural_cohort_counts": {
+        "alive_ge_7d_from_t0": 202045,
+        "alive_ge_7d_avg_cpu_ge_20": 18788,
+        "alive_ge_7d_avg_cpu_ge_30": 9411,
+        "alive_ge_7d_avg_cpu_ge_50": 2865,
+        "alive_ge_7d_p95_cpu_ge_80": 20016,
+        "alive_ge_7d_bursty_p95_minus_avg_ge_30": 81745,
+        "alive_ge_14d_from_t0": 190061,
+        "alive_ge_14d_avg_cpu_ge_20": 18056,
+        "alive_ge_14d_avg_cpu_ge_25": 12846,
+        "alive_ge_14d_avg_cpu_ge_25_mem_le_8gb": 10840,
+        "alive_ge_14d_avg_cpu_ge_30": 8992,
+        "alive_ge_14d_avg_cpu_ge_50": 2679,
+        "alive_ge_14d_p95_cpu_ge_80": 17791,
+        "alive_ge_14d_bursty_p95_minus_avg_ge_30": 77855,
+        "alive_full_30d_from_t0": 179241,
+        "alive_full_30d_avg_cpu_ge_20": 15954,
+        "alive_full_30d_avg_cpu_ge_30": 8569,
+        "alive_full_30d_avg_cpu_ge_50": 2481,
+        "alive_full_30d_p95_cpu_ge_80": 17265,
+        "alive_full_30d_bursty_p95_minus_avg_ge_30": 74540
+      }
+    },
+    "other_local_files": {
+      "azure_2019_deployments_mb": 1.93,
+      "azure_2019_subscriptions_mb": 0.34,
+      "azure_2020_sqlite_mb": 172.73,
+      "specpower_csv_mb": 1.92
+    },
+    "current_phase2_processed_parquet": {
+      "path": "data/processed/phase2/azure_2019_3part_dataset.parquet",
+      "size_mb": 4.33,
+      "rows": 25572,
+      "unique_vms": 200,
+      "unique_timestamps": 134,
+      "mean_avg_cpu": 9.27,
+      "median_avg_cpu": 5.105,
+      "p90_avg_cpu": 20.307,
+      "p95_avg_cpu": 35.234,
+      "pct_rows_lt_10_cpu": 73.44,
+      "pct_rows_ge_50_cpu": 2.66,
+      "total_vcpu": 586.0,
+      "total_ram_gb": 1722.0,
+      "identified_limitation": "Low-CPU, RAM-bound cohort saturates Dell R640 192 GB RAM at ~8-11.6% physical CPU with 0 CPU SLA violations across all optimization baselines"
+    }
+  },
+  "official_azure_2019_source": {
+    "repository": "https://github.com/Azure/AzurePublicDataset",
+    "links_manifest_url": "https://raw.githubusercontent.com/Azure/AzurePublicDataset/master/AzurePublicDatasetLinksV2.txt",
+    "release_url_template": "https://github.com/Azure/AzurePublicDataset/releases/download/dataset-v2/trace_data_vm_cpu_readings_vm_cpu_readings-file-{N}-of-195.csv.gz",
+    "total_partitions": 195,
+    "approx_hours_per_partition": 3.692,
+    "approx_partitions_per_day": 6.5,
+    "additional_metadata_files_needed": false
+  },
+  "options_comparison": {
+    "option_a_selected_azure_2019_14d": {
+      "recommended": true,
+      "label": "Staged 14-Day Azure 2019 Sequential Expansion (file-1 through file-91)",
+      "stage_1_milestone": {
+        "partitions_to_download": "file-4 through file-46 (43 files)",
+        "total_partitions": 46,
+        "temporal_coverage_days": 7.08,
+        "approx_time_steps": 2038,
+        "new_download_gib": 34.3,
+        "total_raw_gib": 36.7,
+        "processed_parquet_gib_est": 0.25
+      },
+      "stage_2_target": {
+        "partitions_to_download": "file-47 through file-91 (45 files; cumulative 88 new files)",
+        "total_partitions": 91,
+        "temporal_coverage_days": 14.0,
+        "approx_time_steps": 4032,
+        "new_download_gib_cumulative": 70.2,
+        "total_raw_gib": 72.6,
+        "unpacked_disk_needed_gib": 0.0,
+        "intermediate_streaming_overhead_gib": 0.5,
+        "processed_parquet_gib_est": 0.55,
+        "total_added_disk_gib": 70.8,
+        "pct_of_free_d_drive": 11.0
+      },
+      "improves_temporal_coverage": true,
+      "supports_direct_comparison_with_existing_experiments": true,
+      "unlocks_diurnal_and_weekly_seasonality": true,
+      "unlocks_sequence_models_lstm_gru": true
+    },
+    "option_b_complete_azure_2019_30d": {
+      "recommended": false,
+      "label": "Complete 30-Day Azure 2019 CPU Trace (file-1 through file-195)",
+      "partitions_to_download": "file-4 through file-195 (192 files)",
+      "total_partitions": 195,
+      "temporal_coverage_days": 29.99,
+      "approx_time_steps": 8639,
+      "new_download_gib": 153.2,
+      "total_raw_gib": 155.6,
+      "unpacked_disk_if_extracted_gib": 233.0,
+      "unpacked_disk_needed_streaming_gib": 0.0,
+      "processed_parquet_gib_est": 1.1,
+      "pct_of_free_d_drive": 24.1,
+      "reason_deferred": "Fits on D:\\ but >2x download time (3.5-7h), higher GitHub Release retry risk, and diminishing statistical returns beyond 2 full weekly cycles (14 days)"
+    },
+    "option_c_complementary_external_datasets": {
+      "recommended_as_primary": false,
+      "recommended_as_optional_secondary": true,
+      "candidates": [
+        {
+          "name": "GWA-T-12 Bitbrains (fastStorage + Rnd)",
+          "download_gib": 0.28,
+          "duration": "1 month (1,250 VMs) / 3 months (500 VMs)",
+          "granularity_sec": 300,
+          "strengths": "Tiny download (~128 MB fastStorage), includes dynamic RAM usage traces, widely cited in VM consolidation literature",
+          "limitations": "Older 2013 enterprise trace, small fleet, different schema; cannot replace Azure 2019 for direct baseline continuity",
+          "role": "Optional isolated Track D cross-dataset generalization benchmark after Azure 2019 Phase 2 pipeline completes"
+        },
+        {
+          "name": "Alibaba Cluster Trace v2018",
+          "download_gib": 270.0,
+          "duration": "8 days (4,000 machines)",
+          "limitations": "Co-located container/DAG batch traces (not IaaS VMs); download exceeds full 30-day Azure 2019 trace"
+        },
+        {
+          "name": "Google Cluster Data 2019 (Borg)",
+          "download_gib": 2400.0,
+          "duration": "31 days (8 Borg cells)",
+          "limitations": "Requires BigQuery cloud infrastructure; Borg task/job scheduling model rather than IaaS VMs"
+        }
+      ]
+    }
+  },
+  "recommended_dual_cohort_design": {
+    "strict_segregation_invariants": [
+      "Never join Azure 2019 VM IDs with Azure 2020 SQLite VM IDs",
+      "Never artificially scale or fabricate CPU utilization values",
+      "Never use test-window or full-30-day vmtable CPU summaries to select Cohort B membership"
+    ],
+    "cohort_a_representative": {
+      "target_vms": 400,
+      "selection_rule": "Deterministic stratified sampling by (vm_category, vm_virtual_core_bucket) among VMs active at t=0",
+      "purpose": "Preserves Azure 2019 production distribution and direct continuity with Task 2 / Task 3"
+    },
+    "cohort_b_high_cpu_bursty": {
+      "target_vms": 250,
+      "selection_rule": "Strictly training-window (Days 1-7) filter: >=95% timestamp continuity AND (train_avg_cpu >= 25% OR (train_p95_cpu >= 70% AND train_p95_cpu - train_avg_cpu >= 25%)), stratified across Interactive/Delay-insensitive and compact-to-medium RAM buckets",
+      "purpose": "Provides genuine unmodified high-CPU contention, overload SLA violations, and burst/anomaly stress testing"
+    },
+    "proposed_14d_chronological_splits": {
+      "purge_gap_steps": 6,
+      "train_select_days": "1..7 (~2,010 steps)",
+      "val_select_days": "8..9 (~576 steps)",
+      "train_refit_days": "1..9 (~2,586 steps)",
+      "calibration_days": "10..11 (~576 distinct timestamps)",
+      "test_days": "12..14 (~840 distinct timestamps)"
+    }
+  },
+  "next_recommended_step": {
+    "task_name": "Task 5: Controlled Staged Azure 2019 Acquisition & Dual-Cohort Processing Pipeline",
+    "awaiting_user_approval": true,
+    "actions_after_approval": [
+      "Download Stage 1 (file-4..file-46, ~34.3 GiB) directly to D:\\Main el datasets with resumable gzip verification",
+      "Verify timestamp monotonicity, boundary splits, and zero C:\\ temp usage",
+      "Extend to Stage 2 (file-47..file-91, ~35.9 GiB; cumulative ~70.2 GiB) for 14 continuous days",
+      "Build leakage-free Dual-Cohort Parquet datasets under data/processed/phase2/expanded_14d/ without overwriting existing 3-partition outputs"
+    ]
+  }
+}

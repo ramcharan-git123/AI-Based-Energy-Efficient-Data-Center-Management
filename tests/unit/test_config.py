@@ -14,8 +14,10 @@ def test_default_config_loading(test_settings: AppSettings) -> None:
     assert test_settings.environment in ("development", "test", "production")
     assert test_settings.dataset_dir is not None
     assert test_settings.simulation.time_step_seconds == 300
-    assert test_settings.simulation.power_model.p_idle_watts == 80.5
-    assert test_settings.simulation.power_model.p_max_watts == 220.0
+    assert test_settings.simulation.power_model.p_idle_watts == 55.0
+    assert test_settings.simulation.power_model.p_max_watts == 469.0
+    assert test_settings.simulation.sla.cpu_overcommit_ratio == 1.5
+    assert test_settings.simulation.sla.memory_overcommit_ratio == 1.0
 
 
 @pytest.mark.unit

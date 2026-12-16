@@ -8,6 +8,11 @@ Exports baseline and proposed resource allocation algorithms:
 - PredictiveEnergyAwareOptimizer: Proposed uncertainty-aware multi-objective optimizer.
 """
 
+from optimization.algorithms.adaptive_threshold import (
+    IQRMMTOptimizer,
+    LRMMTOptimizer,
+    MADMMTOptimizer,
+)
 from optimization.algorithms.base import BaseOptimizer
 from optimization.algorithms.bfd import BFDOptimizer
 from optimization.algorithms.ffd import FFDOptimizer
@@ -21,5 +26,8 @@ __all__ = [
     "FFDOptimizer",
     "BFDOptimizer",
     "ThresholdConsolidationOptimizer",
+    "IQRMMTOptimizer",
+    "MADMMTOptimizer",
+    "LRMMTOptimizer",
     "PredictiveEnergyAwareOptimizer",
 ]

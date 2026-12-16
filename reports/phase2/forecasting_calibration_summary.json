@@ -1,0 +1,1625 @@
+{
+  "metadata": {
+    "provenance": {
+      "execution_timestamp_utc": "2026-12-11T09:28:09.862501+00:00",
+      "source_script": "scripts/run_phase2_forecasting_calibration.py",
+      "git_commit_hash": "8328ed7c65f8bb3a64973249ac3e7cdb33aef35a",
+      "random_seed": 42
+    },
+    "dataset_provenance": {
+      "dataset": "Azure Public Dataset v2 (2019)",
+      "partition_coverage_note": "Uses 3 of 195 total Azure 2019 CPU reading partitions (all locally available partitions; does NOT represent the full 30-day 195-partition trace).",
+      "partitions_used": [
+        "trace_data_vm_cpu_readings_vm_cpu_readings-file-1-of-195.csv.gz",
+        "trace_data_vm_cpu_readings_vm_cpu_readings-file-2-of-195.csv.gz",
+        "trace_data_vm_cpu_readings_vm_cpu_readings-file-3-of-195.csv.gz"
+      ],
+      "vmtable_source": "trace_data_vmtable_vmtable.csv.gz",
+      "total_raw_rows_scanned": 30000000,
+      "extracted_rows": 25572,
+      "unique_vms_extracted": 200,
+      "duration_hours": 11.08,
+      "sampling_method": "Deterministic stratified sampling by (vm_category, vm_virtual_core_bucket)"
+    },
+    "feature_count": 17,
+    "features": [
+      "avg_cpu",
+      "min_cpu",
+      "max_cpu",
+      "avg_cpu_lag_1",
+      "avg_cpu_lag_2",
+      "avg_cpu_lag_3",
+      "avg_cpu_roll_min_3",
+      "avg_cpu_roll_max_3",
+      "avg_cpu_roll_mean_3",
+      "avg_cpu_roll_std_3",
+      "avg_cpu_roll_min_6",
+      "avg_cpu_roll_max_6",
+      "avg_cpu_roll_mean_6",
+      "avg_cpu_roll_std_6",
+      "cpu_delta_1",
+      "cpu_spread",
+      "peak_to_avg_ratio"
+    ],
+    "horizons": [
+      1,
+      3,
+      6
+    ],
+    "split_boundaries": {
+      "train_step_min": 3,
+      "train_step_max": 65,
+      "val_step_min": 72,
+      "val_step_max": 84,
+      "train_refit_step_min": 3,
+      "train_refit_step_max": 84,
+      "cal_step_min": 91,
+      "cal_step_max": 103,
+      "test_step_min": 110,
+      "test_step_max": 127,
+      "purge_gap_steps": 6
+    },
+    "split_sample_counts": {
+      "train_select_rows": 12140,
+      "train_select_timestamps": 63,
+      "val_select_rows": 2463,
+      "val_select_timestamps": 13,
+      "train_refit_rows": 15757,
+      "train_refit_timestamps": 82,
+      "cal_rows": 2452,
+      "cal_timestamps": 13,
+      "cal_unique_vms": 189,
+      "test_rows": 3213,
+      "test_timestamps": 18,
+      "test_unique_vms": 189
+    },
+    "feasibility_assessment": {
+      "optional_packages": {
+        "lightgbm_installed": false,
+        "torch_installed": false,
+        "tensorflow_installed": false
+      },
+      "lightgbm_status": "Not installed in project .venv or requirements.txt; skipped to avoid unverified external dependency changes.",
+      "lstm_gru_feasibility": {
+        "feasible": false,
+        "total_clean_timestamps": 125,
+        "unique_vms_in_clean_set": 197,
+        "vms_with_complete_unbroken_timeline": 27,
+        "trace_duration_hours": 11.08,
+        "rationale": "PyTorch/TensorFlow are not installed, and more fundamentally the 3-of-195 locally available Azure 2019 partitions span only 11.08 hours (125 usable 5-minute steps, <1 diurnal cycle; only 27/197 VMs have unbroken timelines; 63 training steps before val/cal/test purge gaps and 18 test steps). Sequence models with a 12-24 step lookback window would have ~45-55 highly autocorrelated training timestamps and cannot support a scientifically valid deep-learning comparison."
+      }
+    },
+    "known_limitations": [
+      "3 of 195 Azure 2019 CPU partitions (~11.08h) yield 13 calibration timestamps and 18 test timestamps.",
+      "Multiple VMs at identical timestamps are temporally dependent; conformal coverage is evaluated empirically alongside timestamp-block dependence sensitivity rather than claiming an i.i.d. guarantee.",
+      "LightGBM, PyTorch, and TensorFlow are not installed in the project environment."
+    ],
+    "total_execution_seconds": 148.66
+  },
+  "horizons": {
+    "h1_5m": {
+      "horizon_steps": 1,
+      "lead_time_minutes": 5,
+      "selected_point_model": "XGBoost",
+      "selected_point_model_val_rmse": 4.2681,
+      "calibrated_bundle_artifact": "artifacts\\models\\phase2\\forecasting_calibrated\\calibrated_bundle_h1.joblib",
+      "point_models": {
+        "Persistence": {
+          "selected_hyperparams": {
+            "cpu_feature_name": "avg_cpu"
+          },
+          "val_select_metrics": {
+            "mae": 2.0735,
+            "rmse": 5.314,
+            "r2": 0.809,
+            "smape": 22.47,
+            "smoothed_mape": 26.44
+          },
+          "test_metrics": {
+            "mae": 1.6937,
+            "rmse": 3.7529,
+            "r2": 0.9013,
+            "smape": 21.73,
+            "smoothed_mape": 25.45
+          },
+          "refit_train_time_ms": 0.002,
+          "test_predict_time_ms": 0.388,
+          "relative_improvements": {
+            "mae_reduction_pct": 0.0,
+            "rmse_reduction_pct": 0.0
+          }
+        },
+        "Ridge": {
+          "selected_hyperparams": {
+            "alpha": 100.0,
+            "random_state": 42
+          },
+          "val_select_metrics": {
+            "mae": 1.9995,
+            "rmse": 4.6919,
+            "r2": 0.8511,
+            "smape": 29.47,
+            "smoothed_mape": 57.78
+          },
+          "test_metrics": {
+            "mae": 1.6827,
+            "rmse": 3.3135,
+            "r2": 0.9231,
+            "smape": 29.06,
+            "smoothed_mape": 54.64
+          },
+          "refit_train_time_ms": 42.084,
+          "test_predict_time_ms": 4.078,
+          "relative_improvements": {
+            "mae_reduction_pct": 0.65,
+            "rmse_reduction_pct": 11.71
+          }
+        },
+        "RandomForest": {
+          "selected_hyperparams": {
+            "n_estimators": 150,
+            "max_depth": 10,
+            "min_samples_split": 6,
+            "random_state": 42
+          },
+          "val_select_metrics": {
+            "mae": 1.6846,
+            "rmse": 4.466,
+            "r2": 0.8651,
+            "smape": 20.4,
+            "smoothed_mape": 27.11
+          },
+          "test_metrics": {
+            "mae": 1.4077,
+            "rmse": 3.2277,
+            "r2": 0.927,
+            "smape": 19.25,
+            "smoothed_mape": 22.51
+          },
+          "refit_train_time_ms": 3931.42,
+          "test_predict_time_ms": 42.714,
+          "relative_improvements": {
+            "mae_reduction_pct": 16.89,
+            "rmse_reduction_pct": 13.99
+          }
+        },
+        "XGBoost": {
+          "selected_hyperparams": {
+            "n_estimators": 200,
+            "max_depth": 3,
+            "learning_rate": 0.05,
+            "random_state": 42
+          },
+          "val_select_metrics": {
+            "mae": 1.7178,
+            "rmse": 4.2681,
+            "r2": 0.8768,
+            "smape": 24.72,
+            "smoothed_mape": 54.83
+          },
+          "test_metrics": {
+            "mae": 1.4427,
+            "rmse": 3.1606,
+            "r2": 0.93,
+            "smape": 23.74,
+            "smoothed_mape": 49.52
+          },
+          "refit_train_time_ms": 166.051,
+          "test_predict_time_ms": 3.402,
+          "relative_improvements": {
+            "mae_reduction_pct": 14.82,
+            "rmse_reduction_pct": 15.78
+          }
+        }
+      },
+      "uncertainty": {
+        "nominal_80": {
+          "nominal_coverage_pct": 80.0,
+          "alpha": 0.2,
+          "quantile_levels": {
+            "alpha_low": 0.1,
+            "alpha_median": 0.5,
+            "alpha_high": 0.9
+          },
+          "uncalibrated_quantile_xgboost": {
+            "selected_hyperparams": {
+              "n_estimators": 150,
+              "max_depth": 4,
+              "learning_rate": 0.08,
+              "reg_lambda": 0.5,
+              "alpha_low": 0.1,
+              "alpha_high": 0.9,
+              "random_state": 42
+            },
+            "quantile_levels": {
+              "alpha_low": 0.1,
+              "alpha_median": 0.5,
+              "alpha_high": 0.9
+            },
+            "val_select_mean_pinball": 0.5586,
+            "refit_train_time_ms": 2471.608,
+            "test_predict_time_ms": 27.02,
+            "quantile_correction": null,
+            "pinball_losses": {
+              "pinball_low": 0.2472,
+              "pinball_p50": 0.6479,
+              "pinball_high": 0.5315
+            },
+            "p50_point_metrics": {
+              "mae": 1.2958,
+              "rmse": 3.4268,
+              "r2": 0.9177,
+              "smape": 17.2,
+              "smoothed_mape": 18.15
+            },
+            "test_metrics": {
+              "nominal_coverage_pct": 80.0,
+              "picp_coverage_pct": 88.39,
+              "test_coverage_error_pct": 8.39,
+              "signed_test_coverage_error_pct": 8.39,
+              "below_lower_pct": 5.79,
+              "above_upper_pct": 5.82,
+              "mpiw_width": 5.4037,
+              "median_width": 3.7217,
+              "winkler_score": 7.7872,
+              "n_eval_samples": 3213,
+              "n_eval_timestamps": 18,
+              "per_timestamp_picp_mean_pct": 88.41,
+              "per_timestamp_picp_std_pct": 1.84,
+              "per_timestamp_picp_min_pct": 86.1,
+              "per_timestamp_picp_max_pct": 92.51
+            }
+          },
+          "split_conformal_residual": {
+            "base_point_model": "XGBoost",
+            "calibration_metadata": {
+              "method": "split_conformal_residual",
+              "horizon_steps": 1,
+              "nominal_coverage_pct": 80.0,
+              "alpha": 0.2,
+              "quantile_correction": 1.9052922517788655,
+              "n_calibration_samples": 2452,
+              "n_calibration_timestamps": 13,
+              "timestamp_block_sensitivity": {
+                "n_distinct_timestamps": 13,
+                "per_timestamp_quantile_mean": 1.9249816627546712,
+                "per_timestamp_quantile_median": 1.9344710420584477,
+                "per_timestamp_quantile_std": 0.2539398885729365,
+                "per_timestamp_quantile_min": 1.3045474273099775,
+                "per_timestamp_quantile_max": 2.266059416520071,
+                "timestamp_block_conformal_q": 2.2043314359918478,
+                "note": "Dependence-aware sensitivity analysis across distinct calibration timestamps; not a formal finite-sample guarantee under temporal autocorrelation."
+              }
+            },
+            "quantile_correction": 1.9052922517788655,
+            "test_metrics": {
+              "nominal_coverage_pct": 80.0,
+              "picp_coverage_pct": 79.96,
+              "test_coverage_error_pct": 0.04,
+              "signed_test_coverage_error_pct": -0.04,
+              "below_lower_pct": 10.55,
+              "above_upper_pct": 9.49,
+              "mpiw_width": 3.7038,
+              "median_width": 3.8106,
+              "winkler_score": 9.6958,
+              "n_eval_samples": 3213,
+              "n_eval_timestamps": 18,
+              "per_timestamp_picp_mean_pct": 80.2,
+              "per_timestamp_picp_std_pct": 2.94,
+              "per_timestamp_picp_min_pct": 75.0,
+              "per_timestamp_picp_max_pct": 86.7
+            }
+          },
+          "split_conformal_timestamp_block_sensitivity": {
+            "base_point_model": "XGBoost",
+            "quantile_correction": 2.2043314359918478,
+            "test_metrics": {
+              "nominal_coverage_pct": 80.0,
+              "picp_coverage_pct": 82.6,
+              "test_coverage_error_pct": 2.6,
+              "signed_test_coverage_error_pct": 2.6,
+              "below_lower_pct": 8.93,
+              "above_upper_pct": 8.47,
+              "mpiw_width": 4.2503,
+              "median_width": 4.4087,
+              "winkler_score": 9.6846,
+              "n_eval_samples": 3213,
+              "n_eval_timestamps": 18,
+              "per_timestamp_picp_mean_pct": 82.72,
+              "per_timestamp_picp_std_pct": 2.57,
+              "per_timestamp_picp_min_pct": 79.14,
+              "per_timestamp_picp_max_pct": 88.83
+            }
+          },
+          "cqr": {
+            "base_quantile_model": "QuantileXGBoost",
+            "quantile_levels": {
+              "alpha_low": 0.1,
+              "alpha_median": 0.5,
+              "alpha_high": 0.9
+            },
+            "calibration_metadata": {
+              "method": "conformalized_quantile_regression",
+              "horizon_steps": 1,
+              "nominal_coverage_pct": 80.0,
+              "alpha": 0.2,
+              "quantile_correction": -0.08171665929789773,
+              "n_calibration_samples": 2452,
+              "n_calibration_timestamps": 13,
+              "timestamp_block_sensitivity": {
+                "n_distinct_timestamps": 13,
+                "per_timestamp_quantile_mean": -0.07720837328855801,
+                "per_timestamp_quantile_median": -0.07449456973040292,
+                "per_timestamp_quantile_std": 0.025059518612531875,
+                "per_timestamp_quantile_min": -0.11698059302302362,
+                "per_timestamp_quantile_max": -0.019229915044034707,
+                "timestamp_block_conformal_q": -0.05283586155115705,
+                "note": "Dependence-aware sensitivity analysis across distinct calibration timestamps; not a formal finite-sample guarantee under temporal autocorrelation."
+              },
+              "quantile_levels": {
+                "alpha_low": 0.1,
+                "alpha_median": 0.5,
+                "alpha_high": 0.9
+              }
+            },
+            "quantile_correction": -0.08171665929789773,
+            "test_metrics": {
+              "nominal_coverage_pct": 80.0,
+              "picp_coverage_pct": 79.77,
+              "test_coverage_error_pct": 0.23,
+              "signed_test_coverage_error_pct": -0.23,
+              "below_lower_pct": 14.04,
+              "above_upper_pct": 6.19,
+              "mpiw_width": 5.2403,
+              "median_width": 3.5583,
+              "winkler_score": 7.7482,
+              "n_eval_samples": 3213,
+              "n_eval_timestamps": 18,
+              "per_timestamp_picp_mean_pct": 80.2,
+              "per_timestamp_picp_std_pct": 3.28,
+              "per_timestamp_picp_min_pct": 75.4,
+              "per_timestamp_picp_max_pct": 88.89
+            }
+          },
+          "cqr_timestamp_block_sensitivity": {
+            "base_quantile_model": "QuantileXGBoost",
+            "quantile_levels": {
+              "alpha_low": 0.1,
+              "alpha_median": 0.5,
+              "alpha_high": 0.9
+            },
+            "quantile_correction": -0.05283586155115705,
+            "test_metrics": {
+              "nominal_coverage_pct": 80.0,
+              "picp_coverage_pct": 83.57,
+              "test_coverage_error_pct": 3.57,
+              "signed_test_coverage_error_pct": 3.57,
+              "below_lower_pct": 10.33,
+              "above_upper_pct": 6.1,
+              "mpiw_width": 5.298,
+              "median_width": 3.6161,
+              "winkler_score": 7.7537,
+              "n_eval_samples": 3213,
+              "n_eval_timestamps": 18,
+              "per_timestamp_picp_mean_pct": 83.82,
+              "per_timestamp_picp_std_pct": 2.67,
+              "per_timestamp_picp_min_pct": 80.75,
+              "per_timestamp_picp_max_pct": 89.3
+            }
+          }
+        },
+        "nominal_90": {
+          "nominal_coverage_pct": 90.0,
+          "alpha": 0.1,
+          "quantile_levels": {
+            "alpha_low": 0.05,
+            "alpha_median": 0.5,
+            "alpha_high": 0.95
+          },
+          "uncalibrated_quantile_xgboost": {
+            "selected_hyperparams": {
+              "n_estimators": 150,
+              "max_depth": 4,
+              "learning_rate": 0.08,
+              "reg_lambda": 0.5,
+              "alpha_low": 0.05,
+              "alpha_high": 0.95,
+              "random_state": 42
+            },
+            "quantile_levels": {
+              "alpha_low": 0.05,
+              "alpha_median": 0.5,
+              "alpha_high": 0.95
+            },
+            "val_select_mean_pinball": 0.5478,
+            "refit_train_time_ms": 2726.137,
+            "test_predict_time_ms": 28.099,
+            "quantile_correction": null,
+            "pinball_losses": {
+              "pinball_low": 0.1746,
+              "pinball_p50": 0.6479,
+              "pinball_high": 0.6029
+            },
+            "p50_point_metrics": {
+              "mae": 1.2958,
+              "rmse": 3.4268,
+              "r2": 0.9177,
+              "smape": 17.2,
+              "smoothed_mape": 18.15
+            },
+            "test_metrics": {
+              "nominal_coverage_pct": 90.0,
+              "picp_coverage_pct": 97.67,
+              "test_coverage_error_pct": 7.67,
+              "signed_test_coverage_error_pct": 7.67,
+              "below_lower_pct": 1.18,
+              "above_upper_pct": 1.15,
+              "mpiw_width": 13.9514,
+              "median_width": 12.1305,
+              "winkler_score": 15.5491,
+              "n_eval_samples": 3213,
+              "n_eval_timestamps": 18,
+              "per_timestamp_picp_mean_pct": 97.6,
+              "per_timestamp_picp_std_pct": 1.02,
+              "per_timestamp_picp_min_pct": 94.68,
+              "per_timestamp_picp_max_pct": 98.94
+            }
+          },
+          "split_conformal_residual": {
+            "base_point_model": "XGBoost",
+            "calibration_metadata": {
+              "method": "split_conformal_residual",
+              "horizon_steps": 1,
+              "nominal_coverage_pct": 90.0,
+              "alpha": 0.1,
+              "quantile_correction": 3.1133996276864515,
+              "n_calibration_samples": 2452,
+              "n_calibration_timestamps": 13,
+              "timestamp_block_sensitivity": {
+                "n_distinct_timestamps": 13,
+                "per_timestamp_quantile_mean": 3.2376740212217805,
+                "per_timestamp_quantile_median": 3.1929423243461557,
+                "per_timestamp_quantile_std": 0.5418735466231148,
+                "per_timestamp_quantile_min": 2.5267253803409204,
+                "per_timestamp_quantile_max": 4.799909666017978,
+                "timestamp_block_conformal_q": 4.799909666017978,
+                "note": "Dependence-aware sensitivity analysis across distinct calibration timestamps; not a formal finite-sample guarantee under temporal autocorrelation."
+              }
+            },
+            "quantile_correction": 3.1133996276864515,
+            "test_metrics": {
+              "nominal_coverage_pct": 90.0,
+              "picp_coverage_pct": 88.39,
+              "test_coverage_error_pct": 1.61,
+              "signed_test_coverage_error_pct": -1.61,
+              "below_lower_pct": 5.51,
+              "above_upper_pct": 6.1,
+              "mpiw_width": 5.8521,
+              "median_width": 6.2268,
+              "winkler_score": 14.0936,
+              "n_eval_samples": 3213,
+              "n_eval_timestamps": 18,
+              "per_timestamp_picp_mean_pct": 88.24,
+              "per_timestamp_picp_std_pct": 2.13,
+              "per_timestamp_picp_min_pct": 85.19,
+              "per_timestamp_picp_max_pct": 94.15
+            }
+          },
+          "split_conformal_timestamp_block_sensitivity": {
+            "base_point_model": "XGBoost",
+            "quantile_correction": 4.799909666017978,
+            "test_metrics": {
+              "nominal_coverage_pct": 90.0,
+              "picp_coverage_pct": 94.43,
+              "test_coverage_error_pct": 4.43,
+              "signed_test_coverage_error_pct": 4.43,
+              "below_lower_pct": 2.02,
+              "above_upper_pct": 3.55,
+              "mpiw_width": 8.5402,
+              "median_width": 9.5998,
+              "winkler_score": 14.0272,
+              "n_eval_samples": 3213,
+              "n_eval_timestamps": 18,
+              "per_timestamp_picp_mean_pct": 94.16,
+              "per_timestamp_picp_std_pct": 2.15,
+              "per_timestamp_picp_min_pct": 88.89,
+              "per_timestamp_picp_max_pct": 97.33
+            }
+          },
+          "cqr": {
+            "base_quantile_model": "QuantileXGBoost",
+            "quantile_levels": {
+              "alpha_low": 0.05,
+              "alpha_median": 0.5,
+              "alpha_high": 0.95
+            },
+            "calibration_metadata": {
+              "method": "conformalized_quantile_regression",
+              "horizon_steps": 1,
+              "nominal_coverage_pct": 90.0,
+              "alpha": 0.1,
+              "quantile_correction": -0.17099057679763185,
+              "n_calibration_samples": 2452,
+              "n_calibration_timestamps": 13,
+              "timestamp_block_sensitivity": {
+                "n_distinct_timestamps": 13,
+                "per_timestamp_quantile_mean": -0.16963332710110318,
+                "per_timestamp_quantile_median": -0.1713966822626538,
+                "per_timestamp_quantile_std": 0.016778037943009867,
+                "per_timestamp_quantile_min": -0.20536201003386223,
+                "per_timestamp_quantile_max": -0.14609155305605256,
+                "timestamp_block_conformal_q": -0.14609155305605256,
+                "note": "Dependence-aware sensitivity analysis across distinct calibration timestamps; not a formal finite-sample guarantee under temporal autocorrelation."
+              },
+              "quantile_levels": {
+                "alpha_low": 0.05,
+                "alpha_median": 0.5,
+                "alpha_high": 0.95
+              }
+            },
+            "quantile_correction": -0.17099057679763185,
+            "test_metrics": {
+              "nominal_coverage_pct": 90.0,
+              "picp_coverage_pct": 89.39,
+              "test_coverage_error_pct": 0.61,
+              "signed_test_coverage_error_pct": -0.61,
+              "below_lower_pct": 9.4,
+              "above_upper_pct": 1.21,
+              "mpiw_width": 13.6094,
+              "median_width": 11.7885,
+              "winkler_score": 15.3839,
+              "n_eval_samples": 3213,
+              "n_eval_timestamps": 18,
+              "per_timestamp_picp_mean_pct": 89.72,
+              "per_timestamp_picp_std_pct": 2.52,
+              "per_timestamp_picp_min_pct": 85.03,
+              "per_timestamp_picp_max_pct": 96.3
+            }
+          },
+          "cqr_timestamp_block_sensitivity": {
+            "base_quantile_model": "QuantileXGBoost",
+            "quantile_levels": {
+              "alpha_low": 0.05,
+              "alpha_median": 0.5,
+              "alpha_high": 0.95
+            },
+            "quantile_correction": -0.14609155305605256,
+            "test_metrics": {
+              "nominal_coverage_pct": 90.0,
+              "picp_coverage_pct": 91.63,
+              "test_coverage_error_pct": 1.63,
+              "signed_test_coverage_error_pct": 1.63,
+              "below_lower_pct": 7.16,
+              "above_upper_pct": 1.21,
+              "mpiw_width": 13.6592,
+              "median_width": 11.8383,
+              "winkler_score": 15.3862,
+              "n_eval_samples": 3213,
+              "n_eval_timestamps": 18,
+              "per_timestamp_picp_mean_pct": 91.85,
+              "per_timestamp_picp_std_pct": 1.95,
+              "per_timestamp_picp_min_pct": 87.23,
+              "per_timestamp_picp_max_pct": 96.3
+            }
+          }
+        }
+      }
+    },
+    "h3_15m": {
+      "horizon_steps": 3,
+      "lead_time_minutes": 15,
+      "selected_point_model": "Ridge",
+      "selected_point_model_val_rmse": 5.4779,
+      "calibrated_bundle_artifact": "artifacts\\models\\phase2\\forecasting_calibrated\\calibrated_bundle_h3.joblib",
+      "point_models": {
+        "Persistence": {
+          "selected_hyperparams": {
+            "cpu_feature_name": "avg_cpu"
+          },
+          "val_select_metrics": {
+            "mae": 2.2968,
+            "rmse": 6.9063,
+            "r2": 0.6754,
+            "smape": 22.54,
+            "smoothed_mape": 35.87
+          },
+          "test_metrics": {
+            "mae": 1.9547,
+            "rmse": 4.6694,
+            "r2": 0.8492,
+            "smape": 22.69,
+            "smoothed_mape": 26.89
+          },
+          "refit_train_time_ms": 0.067,
+          "test_predict_time_ms": 0.242,
+          "relative_improvements": {
+            "mae_reduction_pct": 0.0,
+            "rmse_reduction_pct": 0.0
+          }
+        },
+        "Ridge": {
+          "selected_hyperparams": {
+            "alpha": 100.0,
+            "random_state": 42
+          },
+          "val_select_metrics": {
+            "mae": 2.1881,
+            "rmse": 5.4779,
+            "r2": 0.7958,
+            "smape": 32.06,
+            "smoothed_mape": 75.11
+          },
+          "test_metrics": {
+            "mae": 1.85,
+            "rmse": 3.8877,
+            "r2": 0.8955,
+            "smape": 31.26,
+            "smoothed_mape": 61.02
+          },
+          "refit_train_time_ms": 21.012,
+          "test_predict_time_ms": 5.166,
+          "relative_improvements": {
+            "mae_reduction_pct": 5.36,
+            "rmse_reduction_pct": 16.74
+          }
+        },
+        "RandomForest": {
+          "selected_hyperparams": {
+            "n_estimators": 150,
+            "max_depth": 10,
+            "min_samples_split": 6,
+            "random_state": 42
+          },
+          "val_select_metrics": {
+            "mae": 2.0134,
+            "rmse": 5.5467,
+            "r2": 0.7907,
+            "smape": 23.36,
+            "smoothed_mape": 41.63
+          },
+          "test_metrics": {
+            "mae": 1.7761,
+            "rmse": 4.5482,
+            "r2": 0.8569,
+            "smape": 22.12,
+            "smoothed_mape": 30.17
+          },
+          "refit_train_time_ms": 6720.556,
+          "test_predict_time_ms": 179.056,
+          "relative_improvements": {
+            "mae_reduction_pct": 9.14,
+            "rmse_reduction_pct": 2.6
+          }
+        },
+        "XGBoost": {
+          "selected_hyperparams": {
+            "n_estimators": 100,
+            "max_depth": 4,
+            "learning_rate": 0.05,
+            "random_state": 42
+          },
+          "val_select_metrics": {
+            "mae": 2.0874,
+            "rmse": 5.5732,
+            "r2": 0.7886,
+            "smape": 29.17,
+            "smoothed_mape": 83.57
+          },
+          "test_metrics": {
+            "mae": 1.7628,
+            "rmse": 3.9032,
+            "r2": 0.8946,
+            "smape": 28.16,
+            "smoothed_mape": 69.32
+          },
+          "refit_train_time_ms": 443.484,
+          "test_predict_time_ms": 7.012,
+          "relative_improvements": {
+            "mae_reduction_pct": 9.82,
+            "rmse_reduction_pct": 16.41
+          }
+        }
+      },
+      "uncertainty": {
+        "nominal_80": {
+          "nominal_coverage_pct": 80.0,
+          "alpha": 0.2,
+          "quantile_levels": {
+            "alpha_low": 0.1,
+            "alpha_median": 0.5,
+            "alpha_high": 0.9
+          },
+          "uncalibrated_quantile_xgboost": {
+            "selected_hyperparams": {
+              "n_estimators": 150,
+              "max_depth": 4,
+              "learning_rate": 0.08,
+              "reg_lambda": 0.5,
+              "alpha_low": 0.1,
+              "alpha_high": 0.9,
+              "random_state": 42
+            },
+            "quantile_levels": {
+              "alpha_low": 0.1,
+              "alpha_median": 0.5,
+              "alpha_high": 0.9
+            },
+            "val_select_mean_pinball": 0.625,
+            "refit_train_time_ms": 1573.629,
+            "test_predict_time_ms": 26.209,
+            "quantile_correction": null,
+            "pinball_losses": {
+              "pinball_low": 0.2775,
+              "pinball_p50": 0.7252,
+              "pinball_high": 0.6422
+            },
+            "p50_point_metrics": {
+              "mae": 1.4504,
+              "rmse": 3.9856,
+              "r2": 0.8901,
+              "smape": 17.33,
+              "smoothed_mape": 18.02
+            },
+            "test_metrics": {
+              "nominal_coverage_pct": 80.0,
+              "picp_coverage_pct": 87.74,
+              "test_coverage_error_pct": 7.74,
+              "signed_test_coverage_error_pct": 7.74,
+              "below_lower_pct": 5.32,
+              "above_upper_pct": 6.94,
+              "mpiw_width": 5.9373,
+              "median_width": 3.9274,
+              "winkler_score": 9.1966,
+              "n_eval_samples": 3213,
+              "n_eval_timestamps": 18,
+              "per_timestamp_picp_mean_pct": 87.97,
+              "per_timestamp_picp_std_pct": 2.89,
+              "per_timestamp_picp_min_pct": 82.45,
+              "per_timestamp_picp_max_pct": 92.59
+            }
+          },
+          "split_conformal_residual": {
+            "base_point_model": "Ridge",
+            "calibration_metadata": {
+              "method": "split_conformal_residual",
+              "horizon_steps": 3,
+              "nominal_coverage_pct": 80.0,
+              "alpha": 0.2,
+              "quantile_correction": 2.0928568735971353,
+              "n_calibration_samples": 2452,
+              "n_calibration_timestamps": 13,
+              "timestamp_block_sensitivity": {
+                "n_distinct_timestamps": 13,
+                "per_timestamp_quantile_mean": 2.0826250779667204,
+                "per_timestamp_quantile_median": 2.099803488943305,
+                "per_timestamp_quantile_std": 0.2737658878086078,
+                "per_timestamp_quantile_min": 1.6053820687628075,
+                "per_timestamp_quantile_max": 2.5030390487121243,
+                "timestamp_block_conformal_q": 2.42913889307893,
+                "note": "Dependence-aware sensitivity analysis across distinct calibration timestamps; not a formal finite-sample guarantee under temporal autocorrelation."
+              }
+            },
+            "quantile_correction": 2.0928568735971353,
+            "test_metrics": {
+              "nominal_coverage_pct": 80.0,
+              "picp_coverage_pct": 78.56,
+              "test_coverage_error_pct": 1.44,
+              "signed_test_coverage_error_pct": -1.44,
+              "below_lower_pct": 9.24,
+              "above_upper_pct": 12.2,
+              "mpiw_width": 4.0969,
+              "median_width": 4.1857,
+              "winkler_score": 11.8056,
+              "n_eval_samples": 3213,
+              "n_eval_timestamps": 18,
+              "per_timestamp_picp_mean_pct": 78.17,
+              "per_timestamp_picp_std_pct": 2.67,
+              "per_timestamp_picp_min_pct": 70.37,
+              "per_timestamp_picp_max_pct": 81.82
+            }
+          },
+          "split_conformal_timestamp_block_sensitivity": {
+            "base_point_model": "Ridge",
+            "quantile_correction": 2.42913889307893,
+            "test_metrics": {
+              "nominal_coverage_pct": 80.0,
+              "picp_coverage_pct": 81.17,
+              "test_coverage_error_pct": 1.17,
+              "signed_test_coverage_error_pct": 1.17,
+              "below_lower_pct": 7.72,
+              "above_upper_pct": 11.11,
+              "mpiw_width": 4.7176,
+              "median_width": 4.8583,
+              "winkler_score": 11.7498,
+              "n_eval_samples": 3213,
+              "n_eval_timestamps": 18,
+              "per_timestamp_picp_mean_pct": 80.83,
+              "per_timestamp_picp_std_pct": 2.48,
+              "per_timestamp_picp_min_pct": 74.07,
+              "per_timestamp_picp_max_pct": 83.96
+            }
+          },
+          "cqr": {
+            "base_quantile_model": "QuantileXGBoost",
+            "quantile_levels": {
+              "alpha_low": 0.1,
+              "alpha_median": 0.5,
+              "alpha_high": 0.9
+            },
+            "calibration_metadata": {
+              "method": "conformalized_quantile_regression",
+              "horizon_steps": 3,
+              "nominal_coverage_pct": 80.0,
+              "alpha": 0.2,
+              "quantile_correction": -0.07601143818400624,
+              "n_calibration_samples": 2452,
+              "n_calibration_timestamps": 13,
+              "timestamp_block_sensitivity": {
+                "n_distinct_timestamps": 13,
+                "per_timestamp_quantile_mean": -0.07626590704535653,
+                "per_timestamp_quantile_median": -0.07011368451460773,
+                "per_timestamp_quantile_std": 0.018163731575130054,
+                "per_timestamp_quantile_min": -0.11055547668257537,
+                "per_timestamp_quantile_max": -0.05361509429119682,
+                "timestamp_block_conformal_q": -0.053911502885084284,
+                "note": "Dependence-aware sensitivity analysis across distinct calibration timestamps; not a formal finite-sample guarantee under temporal autocorrelation."
+              },
+              "quantile_levels": {
+                "alpha_low": 0.1,
+                "alpha_median": 0.5,
+                "alpha_high": 0.9
+              }
+            },
+            "quantile_correction": -0.07601143818400624,
+            "test_metrics": {
+              "nominal_coverage_pct": 80.0,
+              "picp_coverage_pct": 78.59,
+              "test_coverage_error_pct": 1.41,
+              "signed_test_coverage_error_pct": -1.41,
+              "below_lower_pct": 14.19,
+              "above_upper_pct": 7.22,
+              "mpiw_width": 5.7852,
+              "median_width": 3.7753,
+              "winkler_score": 9.1676,
+              "n_eval_samples": 3213,
+              "n_eval_timestamps": 18,
+              "per_timestamp_picp_mean_pct": 78.9,
+              "per_timestamp_picp_std_pct": 3.19,
+              "per_timestamp_picp_min_pct": 72.87,
+              "per_timestamp_picp_max_pct": 85.19
+            }
+          },
+          "cqr_timestamp_block_sensitivity": {
+            "base_quantile_model": "QuantileXGBoost",
+            "quantile_levels": {
+              "alpha_low": 0.1,
+              "alpha_median": 0.5,
+              "alpha_high": 0.9
+            },
+            "quantile_correction": -0.053911502885084284,
+            "test_metrics": {
+              "nominal_coverage_pct": 80.0,
+              "picp_coverage_pct": 82.2,
+              "test_coverage_error_pct": 2.2,
+              "signed_test_coverage_error_pct": 2.2,
+              "below_lower_pct": 10.61,
+              "above_upper_pct": 7.19,
+              "mpiw_width": 5.8294,
+              "median_width": 3.8195,
+              "winkler_score": 9.1691,
+              "n_eval_samples": 3213,
+              "n_eval_timestamps": 18,
+              "per_timestamp_picp_mean_pct": 82.34,
+              "per_timestamp_picp_std_pct": 2.89,
+              "per_timestamp_picp_min_pct": 75.53,
+              "per_timestamp_picp_max_pct": 86.63
+            }
+          }
+        },
+        "nominal_90": {
+          "nominal_coverage_pct": 90.0,
+          "alpha": 0.1,
+          "quantile_levels": {
+            "alpha_low": 0.05,
+            "alpha_median": 0.5,
+            "alpha_high": 0.95
+          },
+          "uncalibrated_quantile_xgboost": {
+            "selected_hyperparams": {
+              "n_estimators": 150,
+              "max_depth": 4,
+              "learning_rate": 0.08,
+              "reg_lambda": 0.5,
+              "alpha_low": 0.05,
+              "alpha_high": 0.95,
+              "random_state": 42
+            },
+            "quantile_levels": {
+              "alpha_low": 0.05,
+              "alpha_median": 0.5,
+              "alpha_high": 0.95
+            },
+            "val_select_mean_pinball": 0.613,
+            "refit_train_time_ms": 2095.483,
+            "test_predict_time_ms": 26.621,
+            "quantile_correction": null,
+            "pinball_losses": {
+              "pinball_low": 0.1953,
+              "pinball_p50": 0.7252,
+              "pinball_high": 0.6784
+            },
+            "p50_point_metrics": {
+              "mae": 1.4504,
+              "rmse": 3.9856,
+              "r2": 0.8901,
+              "smape": 17.33,
+              "smoothed_mape": 18.02
+            },
+            "test_metrics": {
+              "nominal_coverage_pct": 90.0,
+              "picp_coverage_pct": 97.48,
+              "test_coverage_error_pct": 7.48,
+              "signed_test_coverage_error_pct": 7.48,
+              "below_lower_pct": 1.0,
+              "above_upper_pct": 1.53,
+              "mpiw_width": 14.8722,
+              "median_width": 12.5162,
+              "winkler_score": 17.4752,
+              "n_eval_samples": 3213,
+              "n_eval_timestamps": 18,
+              "per_timestamp_picp_mean_pct": 97.42,
+              "per_timestamp_picp_std_pct": 0.8,
+              "per_timestamp_picp_min_pct": 95.21,
+              "per_timestamp_picp_max_pct": 98.4
+            }
+          },
+          "split_conformal_residual": {
+            "base_point_model": "Ridge",
+            "calibration_metadata": {
+              "method": "split_conformal_residual",
+              "horizon_steps": 3,
+              "nominal_coverage_pct": 90.0,
+              "alpha": 0.1,
+              "quantile_correction": 3.8478383749740344,
+              "n_calibration_samples": 2452,
+              "n_calibration_timestamps": 13,
+              "timestamp_block_sensitivity": {
+                "n_distinct_timestamps": 13,
+                "per_timestamp_quantile_mean": 3.861082278296946,
+                "per_timestamp_quantile_median": 3.939186301478962,
+                "per_timestamp_quantile_std": 0.41582234334110924,
+                "per_timestamp_quantile_min": 2.9382286543330736,
+                "per_timestamp_quantile_max": 4.298614814167288,
+                "timestamp_block_conformal_q": 4.298614814167288,
+                "note": "Dependence-aware sensitivity analysis across distinct calibration timestamps; not a formal finite-sample guarantee under temporal autocorrelation."
+              }
+            },
+            "quantile_correction": 3.8478383749740344,
+            "test_metrics": {
+              "nominal_coverage_pct": 90.0,
+              "picp_coverage_pct": 89.2,
+              "test_coverage_error_pct": 0.8,
+              "signed_test_coverage_error_pct": -0.8,
+              "below_lower_pct": 3.77,
+              "above_upper_pct": 7.03,
+              "mpiw_width": 7.1896,
+              "median_width": 7.6957,
+              "winkler_score": 17.1562,
+              "n_eval_samples": 3213,
+              "n_eval_timestamps": 18,
+              "per_timestamp_picp_mean_pct": 88.83,
+              "per_timestamp_picp_std_pct": 2.74,
+              "per_timestamp_picp_min_pct": 81.48,
+              "per_timestamp_picp_max_pct": 93.58
+            }
+          },
+          "split_conformal_timestamp_block_sensitivity": {
+            "base_point_model": "Ridge",
+            "quantile_correction": 4.298614814167288,
+            "test_metrics": {
+              "nominal_coverage_pct": 90.0,
+              "picp_coverage_pct": 91.19,
+              "test_coverage_error_pct": 1.19,
+              "signed_test_coverage_error_pct": 1.19,
+              "below_lower_pct": 2.99,
+              "above_upper_pct": 5.82,
+              "mpiw_width": 7.9189,
+              "median_width": 8.5972,
+              "winkler_score": 17.014,
+              "n_eval_samples": 3213,
+              "n_eval_timestamps": 18,
+              "per_timestamp_picp_mean_pct": 90.73,
+              "per_timestamp_picp_std_pct": 2.88,
+              "per_timestamp_picp_min_pct": 81.48,
+              "per_timestamp_picp_max_pct": 94.65
+            }
+          },
+          "cqr": {
+            "base_quantile_model": "QuantileXGBoost",
+            "quantile_levels": {
+              "alpha_low": 0.05,
+              "alpha_median": 0.5,
+              "alpha_high": 0.95
+            },
+            "calibration_metadata": {
+              "method": "conformalized_quantile_regression",
+              "horizon_steps": 3,
+              "nominal_coverage_pct": 90.0,
+              "alpha": 0.1,
+              "quantile_correction": -0.1685267795105545,
+              "n_calibration_samples": 2452,
+              "n_calibration_timestamps": 13,
+              "timestamp_block_sensitivity": {
+                "n_distinct_timestamps": 13,
+                "per_timestamp_quantile_mean": -0.16055472322078634,
+                "per_timestamp_quantile_median": -0.16534030697834967,
+                "per_timestamp_quantile_std": 0.01277909586452623,
+                "per_timestamp_quantile_min": -0.17706583475377213,
+                "per_timestamp_quantile_max": -0.1398832342382742,
+                "timestamp_block_conformal_q": -0.1398832342382742,
+                "note": "Dependence-aware sensitivity analysis across distinct calibration timestamps; not a formal finite-sample guarantee under temporal autocorrelation."
+              },
+              "quantile_levels": {
+                "alpha_low": 0.05,
+                "alpha_median": 0.5,
+                "alpha_high": 0.95
+              }
+            },
+            "quantile_correction": -0.1685267795105545,
+            "test_metrics": {
+              "nominal_coverage_pct": 90.0,
+              "picp_coverage_pct": 90.07,
+              "test_coverage_error_pct": 0.07,
+              "signed_test_coverage_error_pct": 0.07,
+              "below_lower_pct": 8.34,
+              "above_upper_pct": 1.59,
+              "mpiw_width": 14.5352,
+              "median_width": 12.1791,
+              "winkler_score": 17.3087,
+              "n_eval_samples": 3213,
+              "n_eval_timestamps": 18,
+              "per_timestamp_picp_mean_pct": 90.19,
+              "per_timestamp_picp_std_pct": 1.69,
+              "per_timestamp_picp_min_pct": 86.63,
+              "per_timestamp_picp_max_pct": 92.59
+            }
+          },
+          "cqr_timestamp_block_sensitivity": {
+            "base_quantile_model": "QuantileXGBoost",
+            "quantile_levels": {
+              "alpha_low": 0.05,
+              "alpha_median": 0.5,
+              "alpha_high": 0.95
+            },
+            "quantile_correction": -0.1398832342382742,
+            "test_metrics": {
+              "nominal_coverage_pct": 90.0,
+              "picp_coverage_pct": 92.44,
+              "test_coverage_error_pct": 2.44,
+              "signed_test_coverage_error_pct": 2.44,
+              "below_lower_pct": 6.01,
+              "above_upper_pct": 1.56,
+              "mpiw_width": 14.5924,
+              "median_width": 12.2364,
+              "winkler_score": 17.3162,
+              "n_eval_samples": 3213,
+              "n_eval_timestamps": 18,
+              "per_timestamp_picp_mean_pct": 92.62,
+              "per_timestamp_picp_std_pct": 1.37,
+              "per_timestamp_picp_min_pct": 90.37,
+              "per_timestamp_picp_max_pct": 96.3
+            }
+          }
+        }
+      }
+    },
+    "h6_30m": {
+      "horizon_steps": 6,
+      "lead_time_minutes": 30,
+      "selected_point_model": "Ridge",
+      "selected_point_model_val_rmse": 6.4058,
+      "calibrated_bundle_artifact": "artifacts\\models\\phase2\\forecasting_calibrated\\calibrated_bundle_h6.joblib",
+      "point_models": {
+        "Persistence": {
+          "selected_hyperparams": {
+            "cpu_feature_name": "avg_cpu"
+          },
+          "val_select_metrics": {
+            "mae": 2.7585,
+            "rmse": 7.9382,
+            "r2": 0.5854,
+            "smape": 24.99,
+            "smoothed_mape": 56.83
+          },
+          "test_metrics": {
+            "mae": 2.3326,
+            "rmse": 5.9547,
+            "r2": 0.7623,
+            "smape": 24.54,
+            "smoothed_mape": 29.63
+          },
+          "refit_train_time_ms": 0.002,
+          "test_predict_time_ms": 0.161,
+          "relative_improvements": {
+            "mae_reduction_pct": 0.0,
+            "rmse_reduction_pct": 0.0
+          }
+        },
+        "Ridge": {
+          "selected_hyperparams": {
+            "alpha": 100.0,
+            "random_state": 42
+          },
+          "val_select_metrics": {
+            "mae": 2.5152,
+            "rmse": 6.4058,
+            "r2": 0.73,
+            "smape": 34.72,
+            "smoothed_mape": 104.05
+          },
+          "test_metrics": {
+            "mae": 2.0428,
+            "rmse": 4.8224,
+            "r2": 0.8441,
+            "smape": 33.28,
+            "smoothed_mape": 71.86
+          },
+          "refit_train_time_ms": 18.022,
+          "test_predict_time_ms": 2.815,
+          "relative_improvements": {
+            "mae_reduction_pct": 12.42,
+            "rmse_reduction_pct": 19.02
+          }
+        },
+        "RandomForest": {
+          "selected_hyperparams": {
+            "n_estimators": 100,
+            "max_depth": 8,
+            "min_samples_split": 4,
+            "random_state": 42
+          },
+          "val_select_metrics": {
+            "mae": 2.3811,
+            "rmse": 6.6959,
+            "r2": 0.705,
+            "smape": 25.92,
+            "smoothed_mape": 63.3
+          },
+          "test_metrics": {
+            "mae": 1.9383,
+            "rmse": 5.2894,
+            "r2": 0.8125,
+            "smape": 23.31,
+            "smoothed_mape": 29.3
+          },
+          "refit_train_time_ms": 3954.964,
+          "test_predict_time_ms": 118.614,
+          "relative_improvements": {
+            "mae_reduction_pct": 16.9,
+            "rmse_reduction_pct": 11.17
+          }
+        },
+        "XGBoost": {
+          "selected_hyperparams": {
+            "n_estimators": 100,
+            "max_depth": 4,
+            "learning_rate": 0.05,
+            "random_state": 42
+          },
+          "val_select_metrics": {
+            "mae": 2.3868,
+            "rmse": 6.6537,
+            "r2": 0.7087,
+            "smape": 30.56,
+            "smoothed_mape": 102.18
+          },
+          "test_metrics": {
+            "mae": 2.0165,
+            "rmse": 5.362,
+            "r2": 0.8073,
+            "smape": 28.97,
+            "smoothed_mape": 71.34
+          },
+          "refit_train_time_ms": 552.921,
+          "test_predict_time_ms": 7.502,
+          "relative_improvements": {
+            "mae_reduction_pct": 13.55,
+            "rmse_reduction_pct": 9.95
+          }
+        }
+      },
+      "uncertainty": {
+        "nominal_80": {
+          "nominal_coverage_pct": 80.0,
+          "alpha": 0.2,
+          "quantile_levels": {
+            "alpha_low": 0.1,
+            "alpha_median": 0.5,
+            "alpha_high": 0.9
+          },
+          "uncalibrated_quantile_xgboost": {
+            "selected_hyperparams": {
+              "n_estimators": 150,
+              "max_depth": 4,
+              "learning_rate": 0.08,
+              "reg_lambda": 0.5,
+              "alpha_low": 0.1,
+              "alpha_high": 0.9,
+              "random_state": 42
+            },
+            "quantile_levels": {
+              "alpha_low": 0.1,
+              "alpha_median": 0.5,
+              "alpha_high": 0.9
+            },
+            "val_select_mean_pinball": 0.7584,
+            "refit_train_time_ms": 2722.67,
+            "test_predict_time_ms": 33.31,
+            "quantile_correction": null,
+            "pinball_losses": {
+              "pinball_low": 0.3225,
+              "pinball_p50": 0.8692,
+              "pinball_high": 0.7019
+            },
+            "p50_point_metrics": {
+              "mae": 1.7384,
+              "rmse": 5.2795,
+              "r2": 0.8132,
+              "smape": 18.77,
+              "smoothed_mape": 19.3
+            },
+            "test_metrics": {
+              "nominal_coverage_pct": 80.0,
+              "picp_coverage_pct": 87.46,
+              "test_coverage_error_pct": 7.46,
+              "signed_test_coverage_error_pct": 7.46,
+              "below_lower_pct": 5.29,
+              "above_upper_pct": 7.25,
+              "mpiw_width": 6.2089,
+              "median_width": 4.0094,
+              "winkler_score": 10.2439,
+              "n_eval_samples": 3213,
+              "n_eval_timestamps": 18,
+              "per_timestamp_picp_mean_pct": 87.7,
+              "per_timestamp_picp_std_pct": 2.93,
+              "per_timestamp_picp_min_pct": 82.98,
+              "per_timestamp_picp_max_pct": 92.59
+            }
+          },
+          "split_conformal_residual": {
+            "base_point_model": "Ridge",
+            "calibration_metadata": {
+              "method": "split_conformal_residual",
+              "horizon_steps": 6,
+              "nominal_coverage_pct": 80.0,
+              "alpha": 0.2,
+              "quantile_correction": 2.1845625424421478,
+              "n_calibration_samples": 2452,
+              "n_calibration_timestamps": 13,
+              "timestamp_block_sensitivity": {
+                "n_distinct_timestamps": 13,
+                "per_timestamp_quantile_mean": 2.219049960978801,
+                "per_timestamp_quantile_median": 2.1591724519678968,
+                "per_timestamp_quantile_std": 0.19837301243771277,
+                "per_timestamp_quantile_min": 1.8911674554269005,
+                "per_timestamp_quantile_max": 2.5544119566346524,
+                "timestamp_block_conformal_q": 2.5302872835744017,
+                "note": "Dependence-aware sensitivity analysis across distinct calibration timestamps; not a formal finite-sample guarantee under temporal autocorrelation."
+              }
+            },
+            "quantile_correction": 2.1845625424421478,
+            "test_metrics": {
+              "nominal_coverage_pct": 80.0,
+              "picp_coverage_pct": 77.4,
+              "test_coverage_error_pct": 2.6,
+              "signed_test_coverage_error_pct": -2.6,
+              "below_lower_pct": 9.43,
+              "above_upper_pct": 13.17,
+              "mpiw_width": 4.2881,
+              "median_width": 4.3691,
+              "winkler_score": 13.0317,
+              "n_eval_samples": 3213,
+              "n_eval_timestamps": 18,
+              "per_timestamp_picp_mean_pct": 76.89,
+              "per_timestamp_picp_std_pct": 3.37,
+              "per_timestamp_picp_min_pct": 66.67,
+              "per_timestamp_picp_max_pct": 80.75
+            }
+          },
+          "split_conformal_timestamp_block_sensitivity": {
+            "base_point_model": "Ridge",
+            "quantile_correction": 2.5302872835744017,
+            "test_metrics": {
+              "nominal_coverage_pct": 80.0,
+              "picp_coverage_pct": 80.52,
+              "test_coverage_error_pct": 0.52,
+              "signed_test_coverage_error_pct": 0.52,
+              "below_lower_pct": 7.53,
+              "above_upper_pct": 11.95,
+              "mpiw_width": 4.9269,
+              "median_width": 5.0606,
+              "winkler_score": 12.9452,
+              "n_eval_samples": 3213,
+              "n_eval_timestamps": 18,
+              "per_timestamp_picp_mean_pct": 80.38,
+              "per_timestamp_picp_std_pct": 1.95,
+              "per_timestamp_picp_min_pct": 75.94,
+              "per_timestamp_picp_max_pct": 82.98
+            }
+          },
+          "cqr": {
+            "base_quantile_model": "QuantileXGBoost",
+            "quantile_levels": {
+              "alpha_low": 0.1,
+              "alpha_median": 0.5,
+              "alpha_high": 0.9
+            },
+            "calibration_metadata": {
+              "method": "conformalized_quantile_regression",
+              "horizon_steps": 6,
+              "nominal_coverage_pct": 80.0,
+              "alpha": 0.2,
+              "quantile_correction": -0.08165524192751228,
+              "n_calibration_samples": 2452,
+              "n_calibration_timestamps": 13,
+              "timestamp_block_sensitivity": {
+                "n_distinct_timestamps": 13,
+                "per_timestamp_quantile_mean": -0.08313238647000062,
+                "per_timestamp_quantile_median": -0.07836089465846063,
+                "per_timestamp_quantile_std": 0.018982414428145588,
+                "per_timestamp_quantile_min": -0.11638830173485193,
+                "per_timestamp_quantile_max": -0.052430897970738854,
+                "timestamp_block_conformal_q": -0.06807450911656909,
+                "note": "Dependence-aware sensitivity analysis across distinct calibration timestamps; not a formal finite-sample guarantee under temporal autocorrelation."
+              },
+              "quantile_levels": {
+                "alpha_low": 0.1,
+                "alpha_median": 0.5,
+                "alpha_high": 0.9
+              }
+            },
+            "quantile_correction": -0.08165524192751228,
+            "test_metrics": {
+              "nominal_coverage_pct": 80.0,
+              "picp_coverage_pct": 77.4,
+              "test_coverage_error_pct": 2.6,
+              "signed_test_coverage_error_pct": -2.6,
+              "below_lower_pct": 15.03,
+              "above_upper_pct": 7.56,
+              "mpiw_width": 6.0456,
+              "median_width": 3.846,
+              "winkler_score": 10.2156,
+              "n_eval_samples": 3213,
+              "n_eval_timestamps": 18,
+              "per_timestamp_picp_mean_pct": 77.78,
+              "per_timestamp_picp_std_pct": 3.71,
+              "per_timestamp_picp_min_pct": 71.81,
+              "per_timestamp_picp_max_pct": 85.19
+            }
+          },
+          "cqr_timestamp_block_sensitivity": {
+            "base_quantile_model": "QuantileXGBoost",
+            "quantile_levels": {
+              "alpha_low": 0.1,
+              "alpha_median": 0.5,
+              "alpha_high": 0.9
+            },
+            "quantile_correction": -0.06807450911656909,
+            "test_metrics": {
+              "nominal_coverage_pct": 80.0,
+              "picp_coverage_pct": 80.45,
+              "test_coverage_error_pct": 0.45,
+              "signed_test_coverage_error_pct": 0.45,
+              "below_lower_pct": 12.01,
+              "above_upper_pct": 7.53,
+              "mpiw_width": 6.0727,
+              "median_width": 3.8732,
+              "winkler_score": 10.2141,
+              "n_eval_samples": 3213,
+              "n_eval_timestamps": 18,
+              "per_timestamp_picp_mean_pct": 80.86,
+              "per_timestamp_picp_std_pct": 3.45,
+              "per_timestamp_picp_min_pct": 76.06,
+              "per_timestamp_picp_max_pct": 88.89
+            }
+          }
+        },
+        "nominal_90": {
+          "nominal_coverage_pct": 90.0,
+          "alpha": 0.1,
+          "quantile_levels": {
+            "alpha_low": 0.05,
+            "alpha_median": 0.5,
+            "alpha_high": 0.95
+          },
+          "uncalibrated_quantile_xgboost": {
+            "selected_hyperparams": {
+              "n_estimators": 150,
+              "max_depth": 4,
+              "learning_rate": 0.08,
+              "reg_lambda": 0.5,
+              "alpha_low": 0.05,
+              "alpha_high": 0.95,
+              "random_state": 42
+            },
+            "quantile_levels": {
+              "alpha_low": 0.05,
+              "alpha_median": 0.5,
+              "alpha_high": 0.95
+            },
+            "val_select_mean_pinball": 0.7133,
+            "refit_train_time_ms": 2540.862,
+            "test_predict_time_ms": 28.119,
+            "quantile_correction": null,
+            "pinball_losses": {
+              "pinball_low": 0.2164,
+              "pinball_p50": 0.8692,
+              "pinball_high": 0.7255
+            },
+            "p50_point_metrics": {
+              "mae": 1.7384,
+              "rmse": 5.2795,
+              "r2": 0.8132,
+              "smape": 18.77,
+              "smoothed_mape": 19.3
+            },
+            "test_metrics": {
+              "nominal_coverage_pct": 90.0,
+              "picp_coverage_pct": 97.26,
+              "test_coverage_error_pct": 7.26,
+              "signed_test_coverage_error_pct": 7.26,
+              "below_lower_pct": 1.34,
+              "above_upper_pct": 1.4,
+              "mpiw_width": 15.2431,
+              "median_width": 12.724,
+              "winkler_score": 18.8388,
+              "n_eval_samples": 3213,
+              "n_eval_timestamps": 18,
+              "per_timestamp_picp_mean_pct": 97.39,
+              "per_timestamp_picp_std_pct": 1.24,
+              "per_timestamp_picp_min_pct": 95.19,
+              "per_timestamp_picp_max_pct": 100.0
+            }
+          },
+          "split_conformal_residual": {
+            "base_point_model": "Ridge",
+            "calibration_metadata": {
+              "method": "split_conformal_residual",
+              "horizon_steps": 6,
+              "nominal_coverage_pct": 90.0,
+              "alpha": 0.1,
+              "quantile_correction": 3.7655701954960357,
+              "n_calibration_samples": 2452,
+              "n_calibration_timestamps": 13,
+              "timestamp_block_sensitivity": {
+                "n_distinct_timestamps": 13,
+                "per_timestamp_quantile_mean": 3.9653206140792747,
+                "per_timestamp_quantile_median": 3.7675815245534423,
+                "per_timestamp_quantile_std": 0.46671181065246653,
+                "per_timestamp_quantile_min": 3.4764327596782216,
+                "per_timestamp_quantile_max": 5.080295568815821,
+                "timestamp_block_conformal_q": 5.080295568815821,
+                "note": "Dependence-aware sensitivity analysis across distinct calibration timestamps; not a formal finite-sample guarantee under temporal autocorrelation."
+              }
+            },
+            "quantile_correction": 3.7655701954960357,
+            "test_metrics": {
+              "nominal_coverage_pct": 90.0,
+              "picp_coverage_pct": 89.01,
+              "test_coverage_error_pct": 0.99,
+              "signed_test_coverage_error_pct": -0.99,
+              "below_lower_pct": 3.36,
+              "above_upper_pct": 7.63,
+              "mpiw_width": 7.0968,
+              "median_width": 7.5311,
+              "winkler_score": 19.4326,
+              "n_eval_samples": 3213,
+              "n_eval_timestamps": 18,
+              "per_timestamp_picp_mean_pct": 88.65,
+              "per_timestamp_picp_std_pct": 2.45,
+              "per_timestamp_picp_min_pct": 81.48,
+              "per_timestamp_picp_max_pct": 93.09
+            }
+          },
+          "split_conformal_timestamp_block_sensitivity": {
+            "base_point_model": "Ridge",
+            "quantile_correction": 5.080295568815821,
+            "test_metrics": {
+              "nominal_coverage_pct": 90.0,
+              "picp_coverage_pct": 93.28,
+              "test_coverage_error_pct": 3.28,
+              "signed_test_coverage_error_pct": 3.28,
+              "below_lower_pct": 2.09,
+              "above_upper_pct": 4.64,
+              "mpiw_width": 9.1864,
+              "median_width": 10.1606,
+              "winkler_score": 19.257,
+              "n_eval_samples": 3213,
+              "n_eval_timestamps": 18,
+              "per_timestamp_picp_mean_pct": 93.07,
+              "per_timestamp_picp_std_pct": 1.89,
+              "per_timestamp_picp_min_pct": 88.89,
+              "per_timestamp_picp_max_pct": 96.79
+            }
+          },
+          "cqr": {
+            "base_quantile_model": "QuantileXGBoost",
+            "quantile_levels": {
+              "alpha_low": 0.05,
+              "alpha_median": 0.5,
+              "alpha_high": 0.95
+            },
+            "calibration_metadata": {
+              "method": "conformalized_quantile_regression",
+              "horizon_steps": 6,
+              "nominal_coverage_pct": 90.0,
+              "alpha": 0.1,
+              "quantile_correction": -0.17400160473863124,
+              "n_calibration_samples": 2452,
+              "n_calibration_timestamps": 13,
+              "timestamp_block_sensitivity": {
+                "n_distinct_timestamps": 13,
+                "per_timestamp_quantile_mean": -0.16721768039771126,
+                "per_timestamp_quantile_median": -0.16386896810967955,
+                "per_timestamp_quantile_std": 0.014486128503069759,
+                "per_timestamp_quantile_min": -0.18790581364876402,
+                "per_timestamp_quantile_max": -0.1416317295837024,
+                "timestamp_block_conformal_q": -0.1416317295837024,
+                "note": "Dependence-aware sensitivity analysis across distinct calibration timestamps; not a formal finite-sample guarantee under temporal autocorrelation."
+              },
+              "quantile_levels": {
+                "alpha_low": 0.05,
+                "alpha_median": 0.5,
+                "alpha_high": 0.95
+              }
+            },
+            "quantile_correction": -0.17400160473863124,
+            "test_metrics": {
+              "nominal_coverage_pct": 90.0,
+              "picp_coverage_pct": 89.7,
+              "test_coverage_error_pct": 0.3,
+              "signed_test_coverage_error_pct": -0.3,
+              "below_lower_pct": 8.84,
+              "above_upper_pct": 1.46,
+              "mpiw_width": 14.8951,
+              "median_width": 12.3759,
+              "winkler_score": 18.675,
+              "n_eval_samples": 3213,
+              "n_eval_timestamps": 18,
+              "per_timestamp_picp_mean_pct": 90.01,
+              "per_timestamp_picp_std_pct": 2.1,
+              "per_timestamp_picp_min_pct": 86.63,
+              "per_timestamp_picp_max_pct": 96.3
+            }
+          },
+          "cqr_timestamp_block_sensitivity": {
+            "base_quantile_model": "QuantileXGBoost",
+            "quantile_levels": {
+              "alpha_low": 0.05,
+              "alpha_median": 0.5,
+              "alpha_high": 0.95
+            },
+            "quantile_correction": -0.1416317295837024,
+            "test_metrics": {
+              "nominal_coverage_pct": 90.0,
+              "picp_coverage_pct": 92.69,
+              "test_coverage_error_pct": 2.69,
+              "signed_test_coverage_error_pct": 2.69,
+              "below_lower_pct": 5.85,
+              "above_upper_pct": 1.46,
+              "mpiw_width": 14.9598,
+              "median_width": 12.4407,
+              "winkler_score": 18.6836,
+              "n_eval_samples": 3213,
+              "n_eval_timestamps": 18,
+              "per_timestamp_picp_mean_pct": 92.86,
+              "per_timestamp_picp_std_pct": 1.45,
+              "per_timestamp_picp_min_pct": 90.37,
+              "per_timestamp_picp_max_pct": 96.3
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -2,7 +2,7 @@
 
 ## 1. Executive Summary
 
-Phase 1 – Module 6 provides the interactive research dashboard and unified RESTful API layer for the **AI-Based Energy-Efficient Data Center Management** platform. The dashboard synthesizes the outputs of:
+The interactive research dashboard and unified RESTful API layer for the **AI-Based Energy-Efficient Data Center Management** platform synthesizes the outputs of:
 - **Module 1 & 2**: Azure 2019/2020 and SPECpower empirical datasets.
 - **Module 3**: Virtual Data Center Simulation Engine (20 hosts, 50 VMs, Dell PowerEdge R640 profile).
 - **Module 4**: Multi-Horizon Workload Forecasting Engine (Quantile XGBoost $P_{10}/P_{50}/P_{90}$).
@@ -76,7 +76,6 @@ All endpoints return validated JSON conforming to strictly typed Pydantic models
   ```json
   {
     "status": "operational",
-    "phase": "Phase 1 Foundation",
     "environment": "development",
     "debug": false,
     "dataset_directory": "D:\\Main el datasets",
@@ -109,20 +108,30 @@ All endpoints return validated JSON conforming to strictly typed Pydantic models
 - **Schema**: `DatasetMetadataResponse`
 - **Description**: Inventories for Track A (Azure 2020 SQLite), Track B (Azure 2019 CSV.GZ), and Track C (SPECpower), track isolation documentation, and simulation disclaimers.
 
+### `POST /api/v1/comparison/run`
+- **Schema**: `ComparisonRunRequest` → `ComparisonRunResponse`
+- **Description**: Runs the Existing Implementation and Proposed AI Implementation from one input scenario. The coordinator freezes the prepared workload, initial VM placement, power profile, optimizer request, and evaluation parameters before either simulation runs. Response metrics include each method's modeled energy, utilization, host overloads, migrations, and execution time, plus a signed energy difference.
+- **Limitations**: The proposed method requires a matching supported SPECpower profile, 300-second workload intervals, and a CPU overcommit ratio within its supported limit. Unsupported scenarios are reported as partial failures rather than silently substituted. Energy is modeled, not measured.
+
 ---
 
 ## 4. Frontend Interactive Views
 
-The frontend provides 6 interactive views accessible via top navigation tabs:
+The React application uses one shared workload and host input console:
 
-| View Name | Primary Visualizations & Controls | Key Insights Provided |
-| :--- | :--- | :--- |
-| **1. Executive Overview** | 6 KPI Metric Cards, Comparative Energy Bar Chart, Hardware Spec Panel | High-level confirmation of the audited 50.02% energy reduction without SLA violations. |
-| **2. Workload Forecasting** | Lead-time Horizon Selector (5m, 15m, 30m), Composed Actual vs Predicted Chart with shaded $P_{10}-P_{90}$ area, Model Comparison Table, Uncertainty Calibration Card | Shows XGBoost outperforming baselines and demonstrates empirical 79.54% interval coverage (PICP). |
-| **3. SPECpower Energy** | SPECpower Load vs Watts Line Chart, ssj_ops/Watt Area Chart, Energy Component Stacked Bar Chart, Cluster Power Timeline Chart | Visualizes 55W active idle, 9.5W standby, and peak efficiency at 70% load (13,433.72 ssj_ops/W). |
-| **4. Optimization Benchmarks** | Comprehensive Multi-Metric Side-by-Side Table, Pareto Scatter Chart (Energy vs Migrations vs Hosts), Scientific Audit Analysis Box | Details why Threshold Consolidation is more aggressive (79.52% reduction on 2.6 hosts) but fragile, while Proposed balances energy (50.02% reduction on 7.0 hosts) with proactive SLA headroom. |
-| **5. Virtual Data Center** | Host State Filter Buttons (All, Active, Standby), Cluster Status Bar, 20-Host Topology Grid with CPU/RAM progress bars, Host Inspector Card, Recent Event History Log | Enables clicking any host to inspect real-time VM placements, instant power draw, and migration logs. |
-| **6. Datasets & Integrity** | 3 Dataset Track Cards, Strict Dataset Separation Architecture Box, Simulation vs Physical Telemetry Notice | Confirms independent validation tracks, zero cross-dataset ID joins, and scientific integrity. |
+| View | Current controls and output |
+| :--- | :--- |
+| **Simulation Setup** | Enter one workload and host configuration, then click **Start Simulation** to run both implementations against the same prepared workload, initial placement, capacities, and evaluation timeline. |
+| **Dashboard** | Latest simulation status, scenario fingerprint, workload provenance, and backend readiness. |
+| **Energy Analytics** | Side-by-side modeled energy and signed Proposed AI-minus-Existing difference; positive means higher proposed energy and negative means lower proposed energy. |
+| **Workload Forecast** | Calibrated predictions and intervals actually returned by the latest comparison. Missing signals are identified as unavailable; no forecasts are fabricated. |
+| **Anomaly Detection** | Detector output from the latest comparison, with scores explicitly identified as non-probability values. |
+| **Server Optimization** | Proposed AI Implementation results from the latest simulation. |
+| **Migration & SLA** | Reported migration and overload metrics only; this view does not issue operational migration or independent SLA requests. |
+| **System Information** | Backend/model readiness and simulation provenance. |
+| **Experiment History** | Read-only research archive. |
+
+Generated VM histories are editable example inputs, not live telemetry. Azure trace samples remain identified as historical workload data, not measured energy. All comparison runs are simulations; the dashboard does not perform physical server operations or claim universal superiority. Backend connection status is derived from the actual status endpoint.
 
 ---
 
@@ -172,7 +181,7 @@ To verify the complete integrated system:
    ```powershell
    .\.venv\Scripts\pytest.exe -v
    ```
-   *Expected: 96 passed in ~6 seconds across all modules.*
+   *The collected count varies with the repository's test files; use the current pytest output rather than a fixed historical count.*
 
 3. **Frontend TypeScript & Vite Build Check**:
    ```powershell

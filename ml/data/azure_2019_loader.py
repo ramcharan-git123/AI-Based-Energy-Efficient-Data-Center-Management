@@ -15,6 +15,8 @@ Dataset Semantics:
 """
 
 import gzip
+import logging
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,6 +24,28 @@ from pathlib import Path
 import pandas as pd
 
 from backend.app.core.exceptions import DatasetCorruptionError, DatasetNotFoundError
+
+logger = logging.getLogger(__name__)
+
+# Official Azure 2019 vmtable bucket-to-numeric mappings
+# Buckets '>24' and '>64' map to documented lower-next-tier defaults (32 vCPU, 128 GB RAM).
+AZURE_2019_CORE_BUCKET_MAP: dict[str, float] = {
+    "2": 2.0,
+    "4": 4.0,
+    "8": 8.0,
+    "12": 12.0,
+    "24": 24.0,
+    ">24": 32.0,
+}
+AZURE_2019_MEMORY_BUCKET_MAP: dict[str, float] = {
+    "2": 2.0,
+    "4": 4.0,
+    "8": 8.0,
+    "32": 32.0,
+    "64": 64.0,
+    ">64": 128.0,
+}
+_PARTITION_INDEX_RE = re.compile(r"file-(\d+)-of-(\d+)")
 
 # Column specifications based on official schema.csv
 CPU_READINGS_COLUMNS = ["timestamp", "vm_id", "min_cpu", "max_cpu", "avg_cpu"]
@@ -217,3 +241,89 @@ def verify_sampling_interval(
         max_delta_seconds=max_delta,
         is_five_minute_interval=(median_delta == 300.0),
     )
+
+
+def discover_azure_2019_cpu_partitions(dataset_dir: Path, pattern: str) -> list[Path]:
+    """Discover Azure 2019 CPU reading partitions sorted numerically by partition index."""
+    matched = list(dataset_dir.glob(pattern))
+
+    def _sort_key(p: Path) -> tuple[int, str]:
+        m = _PARTITION_INDEX_RE.search(p.name)
+        return (int(m.group(1)), p.name) if m else (10**9, p.name)
+
+    return sorted(matched, key=_sort_key)
+
+
+def parse_azure_2019_core_bucket(bucket: str) -> float:
+    """Parse an Azure 2019 vm_virtual_core_bucket string into numeric vCPU count."""
+    key = str(bucket).strip()
+    if key in AZURE_2019_CORE_BUCKET_MAP:
+        return AZURE_2019_CORE_BUCKET_MAP[key]
+    try:
+        return float(key.lstrip(">"))
+    except ValueError as exc:
+        raise ValueError(f"Unrecognized Azure 2019 core bucket: '{bucket}'") from exc
+
+
+def parse_azure_2019_memory_bucket(bucket: str) -> float:
+    """Parse an Azure 2019 vm_memory_bucket string into numeric RAM (GB)."""
+    key = str(bucket).strip()
+    if key in AZURE_2019_MEMORY_BUCKET_MAP:
+        return AZURE_2019_MEMORY_BUCKET_MAP[key]
+    try:
+        return float(key.lstrip(">"))
+    except ValueError as exc:
+        raise ValueError(f"Unrecognized Azure 2019 memory bucket: '{bucket}'") from exc
+
+
+def load_vmtable_metadata_for_vms(
+    vmtable_path: Path,
+    vm_ids: set[str],
+    chunk_size: int = 200000,
+) -> tuple[pd.DataFrame, dict[str, int]]:
+    """Stream Azure 2019 vmtable in chunks and extract verified metadata for target VM IDs.
+
+    Never joins against Azure 2020 SQLite or invents missing mappings.
+    Returns (metadata_df, stats_dict) reporting exact match counts and any unmatched IDs.
+    """
+    if not vm_ids:
+        return pd.DataFrame(), {"requested_vms": 0, "matched_vms": 0, "unmatched_vms": 0, "rows_scanned": 0}
+
+    matched_chunks: list[pd.DataFrame] = []
+    rows_scanned = 0
+    found_ids: set[str] = set()
+
+    for chunk in stream_vmtable(vmtable_path, chunk_size=chunk_size):
+        rows_scanned += len(chunk)
+        sub = chunk[chunk["vm_id"].isin(vm_ids)]
+        if not sub.empty:
+            matched_chunks.append(sub)
+            found_ids.update(sub["vm_id"].astype(str).tolist())
+            if len(found_ids) >= len(vm_ids):
+                break
+
+    if matched_chunks:
+        meta_df = pd.concat(matched_chunks, ignore_index=True).drop_duplicates(
+            subset=["vm_id"], keep="first"
+        )
+        meta_df["vm_vcpu"] = meta_df["vm_virtual_core_bucket"].map(parse_azure_2019_core_bucket)
+        meta_df["vm_ram_gb"] = meta_df["vm_memory_bucket"].map(parse_azure_2019_memory_bucket)
+    else:
+        meta_df = pd.DataFrame(columns=VMTABLE_COLUMNS + ["duration_seconds", "vm_vcpu", "vm_ram_gb"])
+
+    unmatched = len(vm_ids) - len(found_ids)
+    if unmatched > 0:
+        logger.warning(
+            "Azure 2019 vmtable lookup: %d of %d VM IDs were not found in %s.",
+            unmatched,
+            len(vm_ids),
+            vmtable_path.name,
+        )
+
+    stats = {
+        "requested_vms": len(vm_ids),
+        "matched_vms": len(found_ids),
+        "unmatched_vms": unmatched,
+        "rows_scanned": rows_scanned,
+    }
+    return meta_df, stats

@@ -42,12 +42,16 @@ def compute_lag_and_rolling_features(
     timestamp_col: str = "timestamp",
     lag_steps: tuple[int, ...] = (1, 2, 3),
     rolling_windows: tuple[int, ...] = (3, 6),
+    step_seconds: int = 300,
 ) -> pd.DataFrame:
-    """Generate lagged and rolling statistics strictly backwards in time.
+    """Generate lagged and rolling statistics strictly backwards in time without crossing gaps.
 
-    Enforces zero future-data leakage:
+    Enforces zero future-data leakage and strict temporal continuity:
+    - Deduplicates (vm_id, step_index) if needed.
+    - Partitions each VM series into contiguous 5-minute segments so neither lags nor
+      rolling windows ever bridge across missing timestamp gaps.
     - All lags are strictly t - k where k >= 1.
-    - All rolling calculations use closed='left' or shift(1) to avoid including current/future values.
+    - All rolling calculations operate on avg_cpu_lag_1 (strictly past values <= t - 1).
 
     Args:
         df: DataFrame containing at least [vm_id_col, cpu_col, timestamp_col].
@@ -56,24 +60,34 @@ def compute_lag_and_rolling_features(
         timestamp_col: Monotonic timestamp column.
         lag_steps: Step lags in units of 5-minute intervals.
         rolling_windows: Window sizes in units of 5-minute intervals.
+        step_seconds: Expected sampling interval in seconds (default 300s).
 
     Returns:
         DataFrame enriched with lag, rolling, and variability columns.
     """
     # Sort strictly by VM and timestamp to ensure correct chronological sequencing
     out = df.sort_values([vm_id_col, timestamp_col]).copy()
+    if "step_index" not in out.columns:
+        out["step_index"] = (out[timestamp_col] // step_seconds).astype(int)
 
-    # Group by VM instance
-    grouped = out.groupby(vm_id_col)[cpu_col]
+    # Drop any exact duplicate (vm_id, step_index) keeping first valid observation
+    out = out.drop_duplicates(subset=[vm_id_col, "step_index"], keep="first").reset_index(drop=True)
 
-    # 1. Past Lags (strictly k >= 1 steps prior)
+    # Identify contiguous 1-step segments per VM so lags/rollings NEVER cross missing gaps
+    step_diff = out.groupby(vm_id_col)["step_index"].diff()
+    seg_id = (step_diff != 1).groupby(out[vm_id_col]).cumsum()
+    out["_contiguous_seg"] = seg_id
+
+    seg_keys = [vm_id_col, "_contiguous_seg"]
+    grouped = out.groupby(seg_keys)[cpu_col]
+
+    # 1. Past Lags (strictly k >= 1 steps prior within contiguous segment)
     for k in lag_steps:
         lag_name = f"{cpu_col}_lag_{k}"
         out[lag_name] = grouped.shift(k)
 
-    # 2. Backward-looking Rolling Statistics on shifted series (no leakage)
-    # Shifting by 1 ensures the current step value is NOT included in the summary
-    shifted_grouped = out.groupby(vm_id_col)[f"{cpu_col}_lag_1"]
+    # 2. Backward-looking Rolling Statistics on shifted series (no leakage, no gap crossing)
+    shifted_grouped = out.groupby(seg_keys)[f"{cpu_col}_lag_1"]
 
     for w in rolling_windows:
         w_min_name = f"{cpu_col}_roll_min_{w}"
@@ -82,22 +96,21 @@ def compute_lag_and_rolling_features(
         w_std_name = f"{cpu_col}_roll_std_{w}"
 
         roll = shifted_grouped.rolling(window=w, min_periods=1)
-        # Drop multilevel index to align with original dataframe
-        out[w_min_name] = roll.min().reset_index(level=0, drop=True)
-        out[w_max_name] = roll.max().reset_index(level=0, drop=True)
-        out[w_mean_name] = roll.mean().reset_index(level=0, drop=True)
-        out[w_std_name] = roll.std().fillna(0.0).reset_index(level=0, drop=True)
+        out[w_min_name] = roll.min().reset_index(level=[0, 1], drop=True)
+        out[w_max_name] = roll.max().reset_index(level=[0, 1], drop=True)
+        out[w_mean_name] = roll.mean().reset_index(level=[0, 1], drop=True)
+        raw_std = roll.std().reset_index(level=[0, 1], drop=True)
+        # Only fill single-observation std with 0.0 when roll_mean itself is valid (not NaN)
+        out[w_std_name] = np.where(out[w_mean_name].notna(), raw_std.fillna(0.0), np.nan)
 
     # 3. Workload Variability Metrics
-    # Immediate rate of change between t and t-1
     out["cpu_delta_1"] = out[cpu_col] - out[f"{cpu_col}_lag_1"]
 
-    # Spread between min and max within current reading
     if "min_cpu" in out.columns and "max_cpu" in out.columns:
         out["cpu_spread"] = out["max_cpu"] - out["min_cpu"]
-        # Peak-to-average ratio (guard against div-by-zero)
         out["peak_to_avg_ratio"] = out["max_cpu"] / (out[cpu_col] + 1e-4)
 
+    out = out.drop(columns=["_contiguous_seg"])
     return out
 
 

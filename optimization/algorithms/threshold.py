@@ -40,35 +40,64 @@ class ThresholdConsolidationOptimizer(BaseOptimizer):
         migrations: list[MigrationAction] = []
         transitions: list[HostTransitionAction] = []
 
-        # Local tracking of host loads
-        active_hosts = [h for h in cluster.hosts.values() if h.state == HostPowerState.ACTIVE]
+        # Cumulative tracking of host capacities and dynamic utilization
+        active_hosts = sorted(
+            [h for h in cluster.hosts.values() if h.state == HostPowerState.ACTIVE],
+            key=lambda h: h.host_id,
+        )
+        standby_hosts = sorted(
+            [h for h in cluster.hosts.values() if h.state == HostPowerState.STANDBY],
+            key=lambda h: h.host_id,
+        )
+
         host_util: dict[str, float] = {h.host_id: h.get_current_cpu_utilization() for h in active_hosts}
+        host_cpu_alloc: dict[str, float] = {h.host_id: h.get_cpu_allocated() for h in active_hosts}
+        host_mem_alloc: dict[str, float] = {h.host_id: h.get_memory_allocated() for h in active_hosts}
         host_vms: dict[str, list[VirtualMachine]] = {
             h.host_id: list(h.allocated_vms.values()) for h in active_hosts
         }
+        evacuated_hosts: set[str] = set()
+        woken_hosts: set[str] = set()
+
+        def _fits_capacity(
+            tgt_h,
+            vm: VirtualMachine,
+            cpu_alloc_map: dict[str, float],
+            mem_alloc_map: dict[str, float],
+        ) -> bool:
+            t_id = tgt_h.host_id
+            if t_id in evacuated_hosts or tgt_h.state != HostPowerState.ACTIVE:
+                return False
+            if vm.requested_cpu > tgt_h.cpu_capacity + 1e-7:
+                return False
+            max_cpu_alloc = tgt_h.cpu_capacity * max(1.0, tgt_h.cpu_overcommit_ratio)
+            return (
+                cpu_alloc_map[t_id] + vm.requested_cpu <= max_cpu_alloc + 1e-7
+                and mem_alloc_map[t_id] + vm.requested_memory <= tgt_h.memory_capacity + 1e-7
+            )
 
         # 1. Overutilized Host Mitigation (SLA Hotspot Relief)
         for h in active_hosts:
             h_id = h.host_id
             if host_util[h_id] > self.upper_threshold:
-                # Sort VMs on this host by CPU demand ascending (migrate smallest first)
                 vms_on_host = sorted(host_vms[h_id], key=lambda v: v.effective_cpu_demand)
                 for vm in vms_on_host:
                     if host_util[h_id] <= self.upper_threshold:
                         break
 
-                    # Find a target host that will not exceed upper_threshold
+                    placed = False
                     for target_h in active_hosts:
                         t_id = target_h.host_id
-                        if t_id == h_id:
+                        if t_id == h_id or t_id in evacuated_hosts:
                             continue
                         vm_cpu_ratio = vm.effective_cpu_demand / max(1e-4, target_h.cpu_capacity)
-                        can_fit = (
-                            (host_util[t_id] + vm_cpu_ratio) <= self.upper_threshold
-                            or (host_util[t_id] == 0.0 and vm_cpu_ratio <= 1.0)
+                        can_fit_util = (
+                            (host_util[t_id] + vm_cpu_ratio) <= self.upper_threshold + 1e-7
+                            or (host_util[t_id] == 0.0 and vm_cpu_ratio <= 1.0 + 1e-7)
                         )
-                        if can_fit and target_h.can_allocate(vm):
-                            # Plan migration
+                        if can_fit_util and _fits_capacity(
+                            target_h, vm, host_cpu_alloc, host_mem_alloc
+                        ):
                             migrations.append(
                                 MigrationAction(
                                     vm_id=vm.vm_id,
@@ -77,58 +106,121 @@ class ThresholdConsolidationOptimizer(BaseOptimizer):
                                     reason="threshold_hotspot_relief",
                                 )
                             )
-                            host_util[h_id] -= vm_cpu_ratio
+                            src_ratio = vm.effective_cpu_demand / max(1e-4, h.cpu_capacity)
+                            host_util[h_id] = max(0.0, host_util[h_id] - src_ratio)
                             host_util[t_id] += vm_cpu_ratio
+                            host_cpu_alloc[h_id] -= vm.requested_cpu
+                            host_mem_alloc[h_id] -= vm.requested_memory
+                            host_cpu_alloc[t_id] += vm.requested_cpu
+                            host_mem_alloc[t_id] += vm.requested_memory
                             host_vms[h_id].remove(vm)
                             host_vms[t_id].append(vm)
-                            break
-
-        # 2. Underutilized Host Consolidation (Energy Reduction)
-        for h in active_hosts:
-            h_id = h.host_id
-            curr_u = host_util[h_id]
-            if 0.0 < curr_u < self.lower_threshold and host_vms[h_id]:
-                # Attempt to evacuate all VMs
-                evacuation_feasible = True
-                temp_migrations: list[MigrationAction] = []
-                temp_util = dict(host_util)
-                temp_vms = {k: list(v) for k, v in host_vms.items()}
-
-                for vm in list(temp_vms[h_id]):
-                    placed = False
-                    for target_h in active_hosts:
-                        t_id = target_h.host_id
-                        if t_id == h_id:
-                            continue
-                        vm_cpu_ratio = vm.effective_cpu_demand / max(1e-4, target_h.cpu_capacity)
-                        if (
-                            temp_util[t_id] + vm_cpu_ratio
-                        ) <= self.upper_threshold and target_h.can_allocate(vm):
-                            temp_migrations.append(
-                                MigrationAction(
-                                    vm_id=vm.vm_id,
-                                    source_host_id=h_id,
-                                    target_host_id=t_id,
-                                    reason="threshold_evacuation",
-                                )
-                            )
-                            temp_util[h_id] -= vm_cpu_ratio
-                            temp_util[t_id] += vm_cpu_ratio
                             placed = True
                             break
 
-                    if not placed:
-                        evacuation_feasible = False
+                    if not placed and standby_hosts:
+                        wake_h = standby_hosts.pop(0)
+                        woken_hosts.add(wake_h.host_id)
+                        transitions.append(
+                            HostTransitionAction(
+                                host_id=wake_h.host_id,
+                                target_state=HostPowerState.ACTIVE,
+                                reason="threshold_hotspot_wakeup",
+                            )
+                        )
                         break
 
-                if evacuation_feasible:
-                    migrations.extend(temp_migrations)
-                    host_util = temp_util
+        # 2. Underutilized Host Consolidation (Atomic Evacuation, Zero Ping-Pong)
+        underutilized = sorted(
+            [
+                h
+                for h in active_hosts
+                if h.host_id not in evacuated_hosts
+                and host_vms[h.host_id]
+                and host_util[h.host_id] < self.lower_threshold
+            ],
+            key=lambda h: (host_util[h.host_id], len(host_vms[h.host_id]), -active_hosts.index(h)),
+        )
+        for h in underutilized:
+            h_id = h.host_id
+            if not host_vms[h_id] or host_util[h_id] >= self.lower_threshold:
+                continue
+
+            evacuation_feasible = True
+            temp_moves: list[tuple[VirtualMachine, str]] = []
+            temp_util = dict(host_util)
+            temp_cpu_alloc = dict(host_cpu_alloc)
+            temp_mem_alloc = dict(host_mem_alloc)
+
+            for vm in sorted(host_vms[h_id], key=lambda v: v.effective_cpu_demand, reverse=True):
+                placed = False
+                # Prefer non-empty fuller targets first so we pack rather than scatter
+                targets = sorted(
+                    [
+                        t
+                        for t in active_hosts
+                        if t.host_id != h_id
+                        and t.host_id not in evacuated_hosts
+                        and len(host_vms[t.host_id]) > 0
+                    ],
+                    key=lambda t: (-temp_util[t.host_id], t.host_id),
+                )
+                for target_h in targets:
+                    t_id = target_h.host_id
+                    vm_cpu_ratio = vm.effective_cpu_demand / max(1e-4, target_h.cpu_capacity)
+                    if (
+                        temp_util[t_id] + vm_cpu_ratio <= self.upper_threshold + 1e-7
+                        and _fits_capacity(target_h, vm, temp_cpu_alloc, temp_mem_alloc)
+                    ):
+                        src_ratio = vm.effective_cpu_demand / max(1e-4, h.cpu_capacity)
+                        temp_util[h_id] = max(0.0, temp_util[h_id] - src_ratio)
+                        temp_util[t_id] += vm_cpu_ratio
+                        temp_cpu_alloc[h_id] -= vm.requested_cpu
+                        temp_mem_alloc[h_id] -= vm.requested_memory
+                        temp_cpu_alloc[t_id] += vm.requested_cpu
+                        temp_mem_alloc[t_id] += vm.requested_memory
+                        temp_moves.append((vm, t_id))
+                        placed = True
+                        break
+
+                if not placed:
+                    evacuation_feasible = False
+                    break
+
+            if evacuation_feasible and temp_moves:
+                for vm, t_id in temp_moves:
+                    migrations.append(
+                        MigrationAction(
+                            vm_id=vm.vm_id,
+                            source_host_id=h_id,
+                            target_host_id=t_id,
+                            reason="threshold_evacuation",
+                        )
+                    )
+                    host_vms[h_id].remove(vm)
+                    host_vms[t_id].append(vm)
+                host_util = temp_util
+                host_cpu_alloc = temp_cpu_alloc
+                host_mem_alloc = temp_mem_alloc
+                evacuated_hosts.add(h_id)
+                transitions.append(
+                    HostTransitionAction(
+                        host_id=h_id,
+                        target_state=HostPowerState.STANDBY,
+                        reason="threshold_evacuated_standby",
+                    )
+                )
+
+        # 3. Any already-empty ACTIVE host -> STANDBY
+        for h in active_hosts:
+            h_id = h.host_id
+            if not host_vms[h_id] and h_id not in woken_hosts:
+                if not any(t.host_id == h_id for t in transitions):
                     transitions.append(
                         HostTransitionAction(
                             host_id=h_id,
                             target_state=HostPowerState.STANDBY,
-                            reason="threshold_evacuated_standby",
+                            reason="threshold_empty_standby",
                         )
                     )
 
