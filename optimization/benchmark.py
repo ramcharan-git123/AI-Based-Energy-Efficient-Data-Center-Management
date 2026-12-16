@@ -95,6 +95,7 @@ class OptimizationBenchmarkHarness:
         host_memory_capacity: float | None = None,
         telemetry_df: pd.DataFrame | None = None,
         forecaster: BaseForecaster | None = None,
+        disable_forecaster: bool = False,
         forecaster_path: Path | None = None,
         feature_cols: Sequence[str] | None = None,
         evaluation_split: str = "test",
@@ -156,7 +157,9 @@ class OptimizationBenchmarkHarness:
             self.host_memory_capacity = 1.0
 
         # Load trained forecaster (explicitly supplied, custom path, or default)
-        if forecaster is not None:
+        if disable_forecaster:
+            self.forecaster = None
+        elif forecaster is not None:
             self.forecaster: BaseForecaster | None = forecaster
         else:
             self.forecaster = self._load_trained_forecaster(forecaster_path)
@@ -210,12 +213,13 @@ class OptimizationBenchmarkHarness:
         ) else list(DEFAULT_FEATURE_COLS)
 
     def _resolve_evaluation_steps(self) -> list[int]:
-        """Select strictly out-of-sample test step indices (never training steps)."""
+        """Select a chronological evaluation split without using future workload rows."""
         df = self.telemetry_df
         horizons_present = [
             h for h in (1, 3, 6) if f"target_h{h}" in df.columns
         ]
-        if self.evaluation_split == "test" and horizons_present:
+        split_name = "validation" if self.evaluation_split == "val" else self.evaluation_split
+        if split_name in {"validation", "test"} and horizons_present:
             boundaries = compute_aligned_split_boundaries(
                 df,
                 horizons=horizons_present,
@@ -226,12 +230,17 @@ class OptimizationBenchmarkHarness:
                 time_col="step_index",
             )
             self.split_boundaries_used = boundaries.to_dict()
-            test_steps = sorted(
+            split_min, split_max = (
+                (boundaries.val_step_min, boundaries.val_step_max)
+                if split_name == "validation"
+                else (boundaries.test_step_min, boundaries.test_step_max)
+            )
+            evaluation_steps = sorted(
                 int(s)
                 for s in df["step_index"].unique()
-                if boundaries.test_step_min <= int(s) <= boundaries.test_step_max
+                if split_min <= int(s) <= split_max
             )
-            return test_steps[: self.simulation_steps]
+            return evaluation_steps[: self.simulation_steps]
 
         all_steps = sorted(int(s) for s in df["step_index"].unique())
         # Skip initial lag warm-up steps
@@ -340,8 +349,13 @@ class OptimizationBenchmarkHarness:
             p10_dict: dict[str, float] = {}
             p50_dict: dict[str, float] = {}
             p90_dict: dict[str, float] = {}
+            model_forecast_vm_ids: set[str] = set()
 
-            if self.forecaster is not None and sub_prev is not None and not sub_prev.empty:
+            has_forecast_features = (
+                sub_prev is not None
+                and all(column in sub_prev.columns for column in self.feature_cols)
+            )
+            if self.forecaster is not None and sub_prev is not None and not sub_prev.empty and has_forecast_features:
                 X_prev = sub_prev[self.feature_cols].copy()
                 # Safe neutral fill for any leading NaNs without leaking future values
                 for c in self.feature_cols:
@@ -369,6 +383,8 @@ class OptimizationBenchmarkHarness:
                     p10_dict[v_id] = float(np.clip(raw_p10_arr[i] / 100.0, 0.0, 1.0))
                     p50_dict[v_id] = float(np.clip(raw_p50_arr[i] / 100.0, 0.0, 1.0))
                     p90_dict[v_id] = float(np.clip(raw_p90_arr[i] / 100.0, 0.0, 1.0))
+                    if v_id in selected_vms:
+                        model_forecast_vm_ids.add(v_id)
 
             # Causal fallback strictly from last_observed_load (step s - 1, NEVER step s)
             for v_id in selected_vms:
@@ -378,7 +394,12 @@ class OptimizationBenchmarkHarness:
                     p90_dict[v_id] = min(1.0, obs_u * 1.20)
                     p10_dict[v_id] = max(0.0, obs_u * 0.85)
 
-            step_forecasts.append({"p10": p10_dict, "p50": p50_dict, "p90": p90_dict})
+            step_forecasts.append({
+                "p10": p10_dict,
+                "p50": p50_dict,
+                "p90": p90_dict,
+                "model_forecast_vm_ids": sorted(model_forecast_vm_ids),
+            })
             last_observed_load = dict(load_dict)
 
         return vm_instances, init_loads, step_loads, step_forecasts, eval_steps
@@ -447,6 +468,43 @@ class OptimizationBenchmarkHarness:
             eval_steps,
         ) = self._build_initial_workload()
 
+        p50_absolute_errors: list[float] = []
+        p90_covered_observations = 0
+        p90_observation_count = 0
+        for forecasts, realized_loads in zip(
+            step_forecasts,
+            step_workload_traces,
+            strict=True,
+        ):
+            for vm_id in forecasts["model_forecast_vm_ids"]:
+                if vm_id not in realized_loads:
+                    continue
+                p50_absolute_errors.append(
+                    abs(float(forecasts["p50"][vm_id]) - realized_loads[vm_id]) * 100.0
+                )
+                p90_covered_observations += (
+                    float(realized_loads[vm_id]) <= float(forecasts["p90"][vm_id])
+                )
+                p90_observation_count += 1
+
+        forecast_accuracy = {
+            "status": "measured" if p50_absolute_errors else "unavailable",
+            "source": (
+                getattr(self.forecaster, "name", "unknown")
+                if p50_absolute_errors
+                else "no valid model forecasts for selected evaluation rows"
+            ),
+            "observation_count": len(p50_absolute_errors),
+            "p50_mae_percentage_points": (
+                round(float(np.mean(p50_absolute_errors)), 4) if p50_absolute_errors else None
+            ),
+            "p90_empirical_coverage": (
+                round(p90_covered_observations / p90_observation_count, 4)
+                if p90_observation_count
+                else None
+            ),
+        }
+
         expected_vm_ids = {v.vm_id for v in vm_templates}
         expected_total_cpu = sum(v.requested_cpu for v in vm_templates)
         expected_total_ram = sum(v.requested_memory for v in vm_templates)
@@ -461,7 +519,7 @@ class OptimizationBenchmarkHarness:
                     forecaster=self.forecaster,
                     evaluator=self.evaluator,
                     sla_target_headroom=self.sla_target_headroom,
-                    migration_penalty_factor=1.25,
+                    migration_penalty_factor=2.5,
                     migration_energy_kwh=self.migration_energy_kwh,
                 ),
             ]
@@ -486,8 +544,13 @@ class OptimizationBenchmarkHarness:
                 ),
                 "workload_regime": self.workload_regime,
                 "random_seed": self.random_seed,
+                "sample_vms_randomly": self.sample_vms_randomly,
+                "selected_vm_sample_sha256": hashlib.sha256(
+                    "\n".join(sorted(expected_vm_ids)).encode("utf-8")
+                ).hexdigest(),
                 "enforce_startup_latency": self.enforce_startup_latency,
                 "migration_energy_kwh_assumption": self.migration_energy_kwh,
+                "prediction_accuracy": forecast_accuracy,
                 "reference_hardware": f"{self.power_profile.vendor} {self.power_profile.system_name}",
                 "hardware_power_profile": {
                     "active_idle_watts_measured": self.power_profile.active_idle_watts,
@@ -516,6 +579,7 @@ class OptimizationBenchmarkHarness:
 
             algo_start_time = time.time()
             step_exec_times_ms: list[float] = []
+            decision_reason_counts: dict[str, int] = {}
 
             for step_idx, realized_loads in enumerate(step_workload_traces):
                 # Strictly causal context: forecasts built ONLY from step t-1 features
@@ -524,6 +588,12 @@ class OptimizationBenchmarkHarness:
                     "trace_step_index": eval_steps[step_idx],
                     "forecasts": step_forecasts[step_idx],
                     "forecast_unit": "utilization",
+                    "forecast_source": (
+                        "model"
+                        if self.forecaster is not None
+                        and all(column in self.telemetry_df.columns for column in self.feature_cols)
+                        else "observed_fallback"
+                    ),
                 }
 
                 all_cluster_vms: dict[str, VirtualMachine] = {}
@@ -537,6 +607,12 @@ class OptimizationBenchmarkHarness:
                     workload_context=context,
                 )
                 step_exec_times_ms.append(plan.execution_time_ms)
+                for action in plan.migrations:
+                    key = f"migration:{action.reason}"
+                    decision_reason_counts[key] = decision_reason_counts.get(key, 0) + 1
+                for action in plan.transitions:
+                    key = f"transition:{action.reason}"
+                    decision_reason_counts[key] = decision_reason_counts.get(key, 0) + 1
 
                 # Apply plan actions (wake-ups -> migrations -> empty host standby)
                 algo.apply_plan(sim, plan)
@@ -581,6 +657,8 @@ class OptimizationBenchmarkHarness:
                 active_hosts_peak=int(sim_df["active_hosts"].max()),
                 mean_cpu_utilization=round(float(sim_df["mean_cpu_utilization"].mean()), 4),
                 peak_cpu_utilization=round(float(sim_df["mean_cpu_utilization"].max()), 4),
+                mean_ram_utilization=round(float(sim_df["mean_memory_utilization"].mean()), 4),
+                peak_ram_utilization=round(float(sim_df["mean_memory_utilization"].max()), 4),
                 migration_count=sim_summary["total_successful_migrations"],
                 transition_count=sim_summary["total_state_transitions"],
                 mean_execution_time_ms=round(float(pd.Series(step_exec_times_ms).mean()), 4),
@@ -591,6 +669,7 @@ class OptimizationBenchmarkHarness:
                     "running_energy_kwh": sim_summary["running_energy_kwh"],
                     "transition_energy_kwh": sim_summary["transition_energy_kwh"],
                     "migration_energy_kwh": sim_summary["migration_energy_kwh"],
+                    "decision_reason_counts": decision_reason_counts,
                 },
             )
 

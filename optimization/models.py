@@ -96,4 +96,6 @@ class OptimizationMetrics:
     ram_sla_violation_count: int = 0
     cpu_sla_violation_magnitude: float = 0.0
     ram_sla_violation_magnitude: float = 0.0
+    mean_ram_utilization: float = 0.0
+    peak_ram_utilization: float = 0.0
     metadata: dict[str, Any] = field(default_factory=dict)

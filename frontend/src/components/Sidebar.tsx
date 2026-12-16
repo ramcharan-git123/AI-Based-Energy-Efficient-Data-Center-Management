@@ -2,6 +2,7 @@ import React from 'react';
 import {
   Activity,
   AlertTriangle,
+  Archive,
   BarChart3,
   BrainCircuit,
   Database,
@@ -15,13 +16,18 @@ import {
 
 export type DashboardPage =
   | 'overview'
+  | 'datasets'
   | 'comparison'
+  | 'benchmark'
+  | 'ai'
   | 'forecast'
   | 'energy'
   | 'anomaly'
   | 'optimization'
   | 'migration'
   | 'history'
+  | 'research'
+  | 'reports'
   | 'system';
 
 interface SidebarProps {
@@ -36,14 +42,19 @@ const primaryItems: Array<{
   label: string;
   icon: React.ElementType;
 }> = [
-  { id: 'overview', label: 'Dashboard', icon: Gauge },
-  { id: 'comparison', label: 'Simulation Setup', icon: Layers3 },
+  { id: 'overview', label: 'Overview Dashboard', icon: Gauge },
+  { id: 'datasets', label: 'Dataset & Workload', icon: Database },
+  { id: 'comparison', label: 'Simulation', icon: Layers3 },
+  { id: 'benchmark', label: 'Benchmark Comparison', icon: BarChart3 },
+  { id: 'ai', label: 'AI Insights', icon: BrainCircuit },
   { id: 'forecast', label: 'Workload Forecast', icon: Activity },
   { id: 'energy', label: 'Energy Analytics', icon: BarChart3 },
   { id: 'anomaly', label: 'Anomaly Detection', icon: AlertTriangle },
   { id: 'optimization', label: 'Server Optimization', icon: Server },
   { id: 'migration', label: 'Migration & SLA', icon: SlidersHorizontal },
   { id: 'history', label: 'Experiment History', icon: Database },
+  { id: 'research', label: 'Research References', icon: Archive },
+  { id: 'reports', label: 'Reports', icon: ShieldCheck },
   { id: 'system', label: 'System Information', icon: ShieldCheck },
 ];
 
@@ -69,7 +80,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ active, onChange, compact, onT
             key={item.id}
             type="button"
             className={`sidebar-item ${active === item.id ? 'active' : ''}`}
-            aria-label={item.label}
+            aria-label={
+              item.id === 'comparison'
+                ? 'Simulation Setup'
+                : item.id === 'overview'
+                  ? 'Dashboard'
+                  : item.label
+            }
             aria-current={active === item.id ? 'page' : undefined}
             onClick={() => onChange(item.id)}
             title={compact ? item.label : undefined}

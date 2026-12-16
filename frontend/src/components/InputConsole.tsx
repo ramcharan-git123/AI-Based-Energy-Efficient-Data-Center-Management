@@ -16,6 +16,7 @@ import {
   VMInputItem,
 } from '../types/consolidation';
 import { consolidationApi } from '../services/api';
+import type { DatasetAvailability } from '../types/experiments';
 
 interface InputConsoleProps {
   metadata: ConsolidationMetadataResponse;
@@ -24,6 +25,13 @@ interface InputConsoleProps {
   onRun: () => void;
   isRunning: boolean;
   errorMessage: string | null;
+  datasets: DatasetAvailability[];
+  datasetName: DatasetAvailability['name'];
+  onDatasetChange: (name: DatasetAvailability['name']) => void;
+  runCount: number;
+  randomSeed: number;
+  onRunCountChange: (count: number) => void;
+  onRandomSeedChange: (seed: number) => void;
 }
 
 const buildPresetVMs = (preset: 'snapshot12' | 'history12' | 'heavy20'): VMInputItem[] => {
@@ -79,6 +87,13 @@ export const InputConsole: React.FC<InputConsoleProps> = ({
   onRun,
   isRunning,
   errorMessage,
+  datasets,
+  datasetName,
+  onDatasetChange,
+  runCount,
+  randomSeed,
+  onRunCountChange,
+  onRandomSeedChange,
 }) => {
   const [preview, setPreview] = useState<AzurePreviewResponse | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -190,7 +205,7 @@ export const InputConsole: React.FC<InputConsoleProps> = ({
           disabled={isRunning}
         >
           <Play size={16} />
-          <span>{isRunning ? 'SIMULATION RUNNING…' : 'Start Simulation'}</span>
+          <span>{isRunning ? 'SIMULATION RUNNING…' : 'Run Benchmark Experiment'}</span>
         </button>
       </div>
 
@@ -201,6 +216,57 @@ export const InputConsole: React.FC<InputConsoleProps> = ({
           </div>
         </div>
       )}
+
+      <div className="form-subbox" style={{ marginBottom: 16 }}>
+        <div className="form-subbox-title"><Database size={14} /><span>Benchmark Dataset</span></div>
+        <p role="note">
+          The selected dataset, seed, and run count configure the seven-method dataset benchmark.
+          The two-method scenario comparison uses the workload mode and VM inputs below; host sizing,
+          duration, and headroom settings are shared. Results are separate and are not directly
+          comparable unless their workload inputs match.
+        </p>
+        <label className="field-label">
+          <span>Selected dataset</span>
+          <select
+            className="input-ctrl"
+            value={datasetName}
+            onChange={(event) => onDatasetChange(event.target.value as DatasetAvailability['name'])}
+          >
+            {datasets.map((dataset) => (
+              <option
+                key={dataset.name}
+                value={dataset.name}
+                disabled={!dataset.available || !dataset.supported}
+              >
+                {dataset.name} · {dataset.kind}
+                {!dataset.available ? ' · unavailable' : !dataset.supported ? ' · unsupported' : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p>{datasets.find((dataset) => dataset.name === datasetName)?.description}</p>
+        <p>{datasets.find((dataset) => dataset.name === datasetName)?.preprocessing_status}</p>
+        {datasets.find((dataset) => dataset.name === datasetName)?.missing_reason && (
+          <p role="note">{datasets.find((dataset) => dataset.name === datasetName)?.missing_reason}</p>
+        )}
+        {datasets.filter((dataset) => dataset.available && !dataset.supported).map((dataset) => (
+          <p role="note" key={dataset.name}>
+            {dataset.name} is present but not benchmarkable: {dataset.missing_reason ?? dataset.preprocessing_status}
+          </p>
+        ))}
+        <div className="fields-3col">
+          <label className="field-label">
+            <span>Independent runs</span>
+            <input type="number" className="input-ctrl" min={1} max={20} value={runCount}
+              onChange={(event) => onRunCountChange(Math.min(20, Math.max(1, Number(event.target.value) || 1)))} />
+          </label>
+          <label className="field-label">
+            <span>Starting random seed</span>
+            <input type="number" className="input-ctrl" min={0} value={randomSeed}
+              onChange={(event) => onRandomSeedChange(Math.max(0, Number(event.target.value) || 0))} />
+          </label>
+        </div>
+      </div>
 
       <div className="form-sections-grid">
         {/* A. Physical Infrastructure */}

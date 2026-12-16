@@ -4,6 +4,7 @@ import { Sidebar, DashboardPage } from './components/Sidebar';
 import { phase2Api } from './services/api';
 import { Phase2Status } from './types/phase2';
 import { ConsolidationComparisonResponse } from './types/comparison';
+import type { ExperimentResult } from './types/experiments';
 
 type BackendConnectionState = 'loading' | 'ready' | 'unavailable' | 'error';
 
@@ -15,14 +16,19 @@ const ComparisonSupportView = lazy(() =>
 );
 
 const PAGE_TITLES: Record<DashboardPage, { title: string; subtitle: string }> = {
-  overview: { title: 'Dashboard', subtitle: 'A transparent view of the latest simulation results.' },
-  comparison: { title: 'Simulation Setup', subtitle: 'Enter one workload and host configuration for both implementations.' },
+  overview: { title: 'Overview Dashboard', subtitle: 'A transparent view of the latest simulation results.' },
+  datasets: { title: 'Dataset & Workload Configuration', subtitle: 'Select and configure the benchmark workload and infrastructure.' },
+  comparison: { title: 'Simulation', subtitle: 'Enter a workload and host configuration for the benchmark run.' },
+  benchmark: { title: 'Benchmark Comparison', subtitle: 'Compare measured algorithm energy and operational metrics.' },
+  ai: { title: 'AI Insights', subtitle: 'Explain measured wins and regressions from completed experiments.' },
   forecast: { title: 'Workload Forecast', subtitle: 'Forecast results from the latest comparison, when available.' },
   energy: { title: 'Energy Analytics', subtitle: 'Side-by-side modeled energy and signed differences.' },
   anomaly: { title: 'Anomaly Detection', subtitle: 'Anomaly analysis is not fabricated when no result is available.' },
   optimization: { title: 'Server Optimization', subtitle: 'Proposed-method results from the latest comparison.' },
   migration: { title: 'Migration & SLA', subtitle: 'Migration and overload metrics from the latest comparison.' },
-  history: { title: 'Experiment History', subtitle: 'Read-only research archive and benchmark reference.' },
+  history: { title: 'Experiment History', subtitle: 'Reopen reproducible benchmark runs and reports.' },
+  research: { title: 'Research & Benchmark References', subtitle: 'Local baselines and published-reference provenance.' },
+  reports: { title: 'Reports', subtitle: 'Download structured experiment reports.' },
   system: { title: 'System Information', subtitle: 'Backend readiness and scientific provenance.' },
 };
 
@@ -34,10 +40,14 @@ export function App() {
     useState<BackendConnectionState>('loading');
   const [backendStatusError, setBackendStatusError] = useState<string | null>(null);
   const [latestComparison, setLatestComparison] = useState<ConsolidationComparisonResponse | null>(null);
+  const [latestExperiment, setLatestExperiment] = useState<ExperimentResult | null>(null);
   const [comparisonWorkspaceLoaded, setComparisonWorkspaceLoaded] = useState(false);
   const pageMeta = PAGE_TITLES[activePage];
   const handleComparisonChange = useCallback((comparison: ConsolidationComparisonResponse | null) => {
     setLatestComparison(comparison);
+  }, []);
+  const handleExperimentChange = useCallback((experiment: ExperimentResult | null) => {
+    setLatestExperiment(experiment);
   }, []);
   const openComparison = () => {
     setComparisonWorkspaceLoaded(true);
@@ -105,13 +115,17 @@ export function App() {
         <Suspense fallback={<div className="phase2-loading">Loading dashboard workspace…</div>}>
           {comparisonWorkspaceLoaded && (
             <div className="comparison-workspace-slot" hidden={activePage !== 'comparison'}>
-              <Phase1Workspace onComparisonChange={handleComparisonChange} />
+              <Phase1Workspace
+                onComparisonChange={handleComparisonChange}
+                onExperimentChange={handleExperimentChange}
+              />
             </div>
           )}
           {activePage !== 'comparison' && (
             <ComparisonSupportView
               page={activePage}
               comparison={latestComparison}
+              experiment={latestExperiment}
               status={backendStatus}
               statusLoading={backendConnectionState === 'loading'}
               statusError={backendStatusError}

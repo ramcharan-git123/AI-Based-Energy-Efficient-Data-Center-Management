@@ -50,3 +50,32 @@ def test_end_to_end_optimization_benchmark(tmp_path: Path) -> None:
     for p in figs.values():
         assert p.exists()
         assert p.stat().st_size > 1000  # valid image file
+
+
+def test_benchmark_resolves_validation_split_without_using_test_steps(tmp_path: Path) -> None:
+    import pandas as pd
+
+    telemetry = pd.DataFrame({
+        "step_index": range(120),
+        "vm_id": ["vm-1"] * 120,
+        "avg_cpu": [25.0] * 120,
+        "target_h1": [25.0] * 120,
+        "target_h3": [25.0] * 120,
+        "target_h6": [25.0] * 120,
+    })
+    harness = OptimizationBenchmarkHarness(
+        cluster_size=1,
+        vm_count=1,
+        simulation_steps=500,
+        telemetry_df=telemetry,
+        feature_cols=["avg_cpu"],
+        evaluation_split="validation",
+        reports_dir=tmp_path,
+        save_summary=False,
+    )
+
+    validation_steps = harness._resolve_evaluation_steps()
+    assert validation_steps
+    assert min(validation_steps) == harness.split_boundaries_used["val_step_min"]
+    assert max(validation_steps) == harness.split_boundaries_used["val_step_max"]
+    assert max(validation_steps) < harness.split_boundaries_used["test_step_min"]

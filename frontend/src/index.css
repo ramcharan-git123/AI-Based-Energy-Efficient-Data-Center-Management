@@ -2974,3 +2974,110 @@ textarea {
     white-space: normal;
   }
 }
+
+/* Unified warm graphite / off-white research dashboard */
+:root {
+  --bg-primary: #f4f5f2;
+  --bg-secondary: #ffffff;
+  --bg-card: #ffffff;
+  --bg-card-hover: #f8faf8;
+  --border-color: #dfe4df;
+  --border-focus: #16786f;
+  --text-primary: #252a27;
+  --text-secondary: #66706a;
+  --text-muted: #89928d;
+  --accent-blue: #16786f;
+  --accent-cyan: #178b82;
+  --accent-emerald: #16786f;
+}
+
+body,
+.app-shell {
+  background: #f4f5f2;
+  color: #252a27;
+}
+
+.app-sidebar,
+.app-sidebar.compact {
+  background: #ecefeb;
+  border-right: 1px solid #dfe4df;
+}
+
+.sidebar-brand-title,
+.workspace-header h1,
+.support-view-heading h2,
+.comparison-panel h2,
+.comparison-panel h3 {
+  color: #252a27;
+}
+
+.sidebar-brand-subtitle,
+.workspace-header p,
+.support-view-heading p,
+.comparison-panel > p,
+.comparison-panel article > p {
+  color: #66706a;
+}
+
+.sidebar-item {
+  color: #66706a;
+}
+
+.sidebar-item:hover,
+.sidebar-item.active {
+  background: #dfece7;
+  color: #175f58;
+  border-color: #b8ccc4;
+}
+
+.workspace-header {
+  background: #ffffff;
+  border-bottom: 1px solid #dfe4df;
+}
+
+.comparison-panel,
+.support-metric-card,
+.comparison-method-grid article,
+.comparison-delta,
+.scenario-card,
+.support-provenance,
+.support-signal-item,
+.comparison-status-banner,
+.diagnostic-banner {
+  background: #ffffff;
+  border-color: #dfe4df;
+  color: #252a27;
+  box-shadow: 0 1px 2px rgba(37, 42, 39, 0.04);
+}
+
+.comparison-metric-header {
+  background: #edf1ed;
+  color: #4f5953;
+}
+
+.comparison-metric-row {
+  border-bottom-color: #e7ebe7;
+  color: #252a27;
+}
+
+.action-btn,
+.sidebar-bottom .sidebar-item {
+  background: #ffffff;
+  border-color: #d0d7d1;
+  color: #3f4742;
+}
+
+.action-btn.primary {
+  background: #16786f;
+  border-color: #16786f;
+  color: #ffffff;
+}
+
+.benchmark-results-table {
+  overflow-x: auto;
+}
+
+.benchmark-results-table .comparison-metric-row {
+  min-width: 1540px;
+  grid-template-columns: minmax(210px, 1.4fr) repeat(9, minmax(135px, 1fr));
+}

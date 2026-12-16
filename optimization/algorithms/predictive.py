@@ -30,16 +30,22 @@ class PredictiveEnergyAwareOptimizer(BaseOptimizer):
         forecaster: BaseForecaster | None = None,
         evaluator: MultiObjectiveEvaluator | None = None,
         sla_target_headroom: float = 0.85,  # 85% safety bound for P90
-        migration_penalty_factor: float = 1.25,  # Savings must exceed 1.25x migration cost
+        migration_penalty_factor: float = 2.5,  # Selected on 10-part Azure 2019 validation data
         horizon_hours: float = 0.25,  # 15-minute prediction horizon
         migration_energy_kwh: float = 0.0005,  # 1.8 kJ per migration
+        fallback_uncertainty_multiplier: float = 1.10,
+        display_name: str | None = None,
     ) -> None:
-        super().__init__(name="Predictive Energy-Aware (Proposed)", evaluator=evaluator)
+        super().__init__(
+            name=display_name or "Predictive Energy-Aware (Proposed)",
+            evaluator=evaluator,
+        )
         self.forecaster = forecaster
         self.sla_target_headroom = sla_target_headroom
         self.migration_penalty_factor = migration_penalty_factor
         self.horizon_hours = horizon_hours
         self.migration_energy_kwh = migration_energy_kwh
+        self.fallback_uncertainty_multiplier = fallback_uncertainty_multiplier
 
     def _extract_workload_forecasts(
         self,
@@ -60,22 +66,31 @@ class PredictiveEnergyAwareOptimizer(BaseOptimizer):
             p50_in = fcasts.get("p50", {})
             p90_in = fcasts.get("p90", {})
             unit = str(workload_context.get("forecast_unit", "demand")).lower()
+            fallback_source = workload_context.get("forecast_source") == "observed_fallback"
             for vm_id, vm in vms.items():
                 if unit == "utilization":
                     u50 = float(p50_in.get(vm_id, vm.current_cpu_utilization))
-                    u90 = float(p90_in.get(vm_id, min(1.0, u50 * 1.20)))
+                    u90 = (
+                        min(1.0, u50 * self.fallback_uncertainty_multiplier)
+                        if fallback_source
+                        else float(p90_in.get(vm_id, min(1.0, u50 * self.fallback_uncertainty_multiplier)))
+                    )
                     p50_loads[vm_id] = vm.requested_cpu * max(0.0, u50)
                     p90_loads[vm_id] = vm.requested_cpu * max(0.0, u90)
                 else:
                     p50_loads[vm_id] = float(p50_in.get(vm_id, vm.effective_cpu_demand))
-                    p90_loads[vm_id] = float(p90_in.get(vm_id, vm.effective_cpu_demand * 1.20))
+                    p90_loads[vm_id] = (
+                        vm.effective_cpu_demand * self.fallback_uncertainty_multiplier
+                        if fallback_source
+                        else float(p90_in.get(vm_id, vm.effective_cpu_demand * self.fallback_uncertainty_multiplier))
+                    )
             return p50_loads, p90_loads
 
         # Default defensive fallback strictly from currently observed telemetry
         for vm_id, vm in vms.items():
             base_demand = vm.effective_cpu_demand
             p50_loads[vm_id] = base_demand
-            p90_loads[vm_id] = min(vm.requested_cpu, base_demand * 1.20)
+            p90_loads[vm_id] = min(vm.requested_cpu, base_demand * self.fallback_uncertainty_multiplier)
 
         return p50_loads, p90_loads
 
@@ -193,7 +208,7 @@ class PredictiveEnergyAwareOptimizer(BaseOptimizer):
                 if host_p90[src_id] <= self.sla_target_headroom * src_h.cpu_capacity + 1e-7:
                     break
                 vm_p50 = p50_map.get(vm.vm_id, vm.effective_cpu_demand)
-                vm_p90 = p90_map.get(vm.vm_id, vm.effective_cpu_demand * 1.20)
+                vm_p90 = p90_map.get(vm.vm_id, vm.effective_cpu_demand * self.fallback_uncertainty_multiplier)
                 best_tgt_id: str | None = None
                 min_inc = float("inf")
                 for tgt_h in active_hosts:
@@ -290,7 +305,7 @@ class PredictiveEnergyAwareOptimizer(BaseOptimizer):
 
             for vm in vms_to_move:
                 vm_p50 = p50_map.get(vm.vm_id, vm.effective_cpu_demand)
-                vm_p90 = p90_map.get(vm.vm_id, vm.effective_cpu_demand * 1.20)
+                vm_p90 = p90_map.get(vm.vm_id, vm.effective_cpu_demand * self.fallback_uncertainty_multiplier)
 
                 best_target_id: str | None = None
                 min_incremental_power: float = float("inf")

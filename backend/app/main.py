@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from backend.app.api.v1.comparison import router as comparison_router
 from backend.app.api.v1.consolidation import router as consolidation_router
 from backend.app.api.v1.dashboard import router as dashboard_router
+from backend.app.api.v1.experiments import router as experiments_router
 from backend.app.api.v1.phase2 import router as phase2_router
 from backend.app.core.config import settings
 from backend.app.core.deployment import (
@@ -150,6 +151,7 @@ app.include_router(consolidation_router, prefix="/api/v1")
 app.include_router(comparison_router, prefix="/api/v1")
 app.include_router(dashboard_router, prefix="/api/v1")
 app.include_router(phase2_router, prefix="/api/v1")
+app.include_router(experiments_router, prefix="/api/v1")
 
 # Mount Static UI Distribution if built
 frontend_dist = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"

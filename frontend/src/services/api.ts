@@ -22,6 +22,7 @@ import {
   ConsolidationComparisonRequest,
   ConsolidationComparisonResponse,
 } from '../types/comparison';
+import type { DatasetAvailability, ExperimentRunRequest, ExperimentResult } from '../types/experiments';
 
 async function requestJson<T>(
   url: string,
@@ -82,6 +83,34 @@ export const comparisonApi = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     }),
+};
+
+export const experimentApi = {
+  listDatasets: (): Promise<{ datasets: DatasetAvailability[] }> =>
+    requestJson('/api/v1/experiments/datasets'),
+  run: (payload: ExperimentRunRequest): Promise<ExperimentResult> =>
+    requestJson('/api/v1/experiments/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  history: (): Promise<{ experiments: Array<{
+    experiment_id: string;
+    status: string;
+    dataset_name: string;
+    dataset_version: string;
+    scenario_label: string | null;
+    started_at: string;
+    completed_at: string;
+    algorithm_count: number;
+    seed: number;
+  }> }> => requestJson('/api/v1/experiments/history'),
+  get: (experimentId: string): Promise<ExperimentResult> =>
+    requestJson(`/api/v1/experiments/${encodeURIComponent(experimentId)}`),
+  getReport: (experimentId: string): Promise<Record<string, unknown>> =>
+    requestJson(`/api/v1/experiments/${encodeURIComponent(experimentId)}/report`),
+  research: (): Promise<{ baselines: Array<Record<string, unknown>> }> =>
+    requestJson('/api/v1/experiments/research/baselines'),
 };
 
 export const archiveApi = {

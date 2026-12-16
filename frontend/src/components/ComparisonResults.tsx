@@ -122,8 +122,11 @@ export function ComparisonResults({ comparison }: ComparisonResultsProps) {
       <div className="comparison-panel">
         <div className="comparison-section-heading">
           <div>
-            <h2>Implementation results</h2>
-            <p>Shared metrics are calculated on the same submitted scenario.</p>
+            <h2>Two-method scenario comparison</h2>
+            <p>
+              Existing and Proposed use the same submitted scenario. This result is separate from
+              the seven-method benchmark using the selected dataset.
+            </p>
           </div>
         </div>
         <div className="comparison-method-grid">

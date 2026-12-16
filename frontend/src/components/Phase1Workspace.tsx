@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { comparisonApi, consolidationApi } from '../services/api';
+import { comparisonApi, consolidationApi, experimentApi } from '../services/api';
 import {
   ConsolidationMetadataResponse,
   ConsolidationRunRequest,
@@ -10,6 +10,7 @@ import { InputConsole } from './InputConsole';
 import { ResearchArchiveModal } from './ResearchArchiveModal';
 import { ComparisonResults } from './ComparisonResults';
 import { toProductLanguage } from '../utils/productLanguage';
+import type { DatasetAvailability, ExperimentResult, ExperimentRunRequest } from '../types/experiments';
 
 const INITIAL_MANUAL_VMS = Array.from({ length: 12 }, (_, idx) => {
   const base = 18 + (idx % 4) * 5;
@@ -28,9 +29,13 @@ const INITIAL_MANUAL_VMS = Array.from({ length: 12 }, (_, idx) => {
 
 interface Phase1WorkspaceProps {
   onComparisonChange: (comparison: ConsolidationComparisonResponse | null) => void;
+  onExperimentChange: (experiment: ExperimentResult | null) => void;
 }
 
-export const Phase1Workspace: React.FC<Phase1WorkspaceProps> = ({ onComparisonChange }) => {
+export const Phase1Workspace: React.FC<Phase1WorkspaceProps> = ({
+  onComparisonChange,
+  onExperimentChange,
+}) => {
   const [metadata, setMetadata] = useState<ConsolidationMetadataResponse | null>(null);
   const [config, setConfig] = useState<ConsolidationRunRequest | null>(null);
   const [comparison, setComparison] = useState<ConsolidationComparisonResponse | null>(null);
@@ -38,6 +43,10 @@ export const Phase1Workspace: React.FC<Phase1WorkspaceProps> = ({ onComparisonCh
   const [runError, setRunError] = useState<string | null>(null);
   const [isRunning, setIsRunning] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [datasets, setDatasets] = useState<DatasetAvailability[]>([]);
+  const [datasetName, setDatasetName] = useState<DatasetAvailability['name']>('synthetic');
+  const [runCount, setRunCount] = useState(5);
+  const [randomSeed, setRandomSeed] = useState(42);
   const activeRunId = useRef(0);
 
   const executeComparison = useCallback(async (scenario: ConsolidationRunRequest) => {
@@ -47,13 +56,70 @@ export const Phase1Workspace: React.FC<Phase1WorkspaceProps> = ({ onComparisonCh
     setComparison(null);
     onComparisonChange(null);
     try {
-      const response = await comparisonApi.run({
-        scenario,
-        phase2_method: 'proposed',
-      });
+      const selectedDataset = datasets.find((dataset) => dataset.name === datasetName);
+      if (!selectedDataset?.available || !selectedDataset.supported) {
+        throw new Error(
+          selectedDataset?.missing_reason
+          ?? `Selected benchmark dataset '${datasetName}' is unavailable or unsupported.`,
+        );
+      }
+      const benchmarkPayload: ExperimentRunRequest = {
+        dataset_name: datasetName,
+        dataset_version: datasetName === 'azure_2019_processed'
+          ? 'azure-2019-3part-v1'
+          : datasetName === 'azure_2019_expanded_cohort_a'
+            ? 'azure-2019-10part-cohort-a-v1'
+            : datasetName === 'azure_2019_expanded_cohort_b'
+              ? 'azure-2019-10part-cohort-b-v1'
+          : datasetName === 'azure_2020_available'
+            ? 'packing_trace_zone_a_v1'
+            : datasetName === 'google_borg'
+              ? 'unavailable'
+              : 'manual-snapshot-v1',
+        cluster_size: scenario.num_servers,
+        vm_count: datasetName === 'synthetic' ? scenario.vms.length : scenario.azure_vm_count,
+        simulation_steps: scenario.simulation_steps,
+        random_seed: randomSeed,
+        time_step_seconds: scenario.time_step_seconds,
+        host_cpu_capacity: scenario.cpu_cores_per_server,
+        host_memory_capacity: scenario.ram_gb_per_server,
+        sla_target_headroom: 1.0 - (scenario.p90_safety_margin_pct / 100.0),
+        workload_regime: 'nominal',
+        algorithms: [
+          'StaticAllocation',
+          'First Fit Decreasing (FFD)',
+          'Best Fit Decreasing (BFD)',
+          'Threshold-Based Consolidation',
+          'Predictive Energy-Aware (Original)',
+          'Predictive Energy-Aware (Proposed)',
+          'Predictive Energy-Aware (Legacy)',
+        ],
+        runs: runCount,
+        manual_vms: datasetName === 'synthetic' ? scenario.vms : undefined,
+      };
+      const benchmarkRun = experimentApi.run(benchmarkPayload);
+      const benchmarkPromise =
+        benchmarkRun && typeof benchmarkRun.catch === 'function'
+          ? benchmarkRun.catch((error: unknown) => {
+              setRunError(error instanceof Error ? error.message : 'All-algorithm benchmark failed');
+              return null;
+            })
+          : Promise.resolve(null);
+
+      const [response, benchmark] = await Promise.all([
+        comparisonApi.run({ scenario, phase2_method: 'proposed' }),
+        benchmarkPromise,
+      ]);
       if (runId !== activeRunId.current) return;
       setComparison(response);
       onComparisonChange(response);
+
+      if (benchmark) {
+        onExperimentChange(benchmark);
+        if (benchmark.status !== 'completed') {
+          setRunError(benchmark.limitations.join('; ') || 'Benchmark experiment did not complete.');
+        }
+      }
     } catch (error) {
       if (runId === activeRunId.current) {
         setRunError(error instanceof Error ? error.message : 'Comparison failed');
@@ -61,7 +127,7 @@ export const Phase1Workspace: React.FC<Phase1WorkspaceProps> = ({ onComparisonCh
     } finally {
       if (runId === activeRunId.current) setIsRunning(false);
     }
-  }, [onComparisonChange]);
+  }, [datasetName, datasets, onComparisonChange, onExperimentChange, randomSeed, runCount]);
 
   const invalidateComparison = () => {
     activeRunId.current += 1;
@@ -71,6 +137,17 @@ export const Phase1Workspace: React.FC<Phase1WorkspaceProps> = ({ onComparisonCh
   };
 
   useEffect(() => {
+    experimentApi.listDatasets()
+      .then(({ datasets: available }) => {
+        setDatasets(available);
+        const firstAvailable =
+          available.find((dataset) => dataset.name === 'synthetic' && dataset.available && dataset.supported)
+          ?? available.find((dataset) => dataset.available && dataset.supported);
+        if (firstAvailable) setDatasetName(firstAvailable.name);
+      })
+      .catch((error: unknown) => {
+        setRunError(error instanceof Error ? error.message : 'Dataset inventory unavailable');
+      });
     consolidationApi
       .getMetadata()
       .then((meta) => {
@@ -113,7 +190,7 @@ export const Phase1Workspace: React.FC<Phase1WorkspaceProps> = ({ onComparisonCh
       />
       <main className="consolidation-main">
         <div className="phase1-example-notice" role="note">
-          Example VM CPU histories are editable scenario inputs, not live cluster telemetry or measured infrastructure observations. No run starts until you choose Start Simulation.
+          Example VM CPU histories are editable scenario inputs, not live cluster telemetry or measured infrastructure observations. No run starts until you choose Run Benchmark Experiment.
         </div>
         {initError && (
           <div className="diagnostic-banner error">
@@ -139,6 +216,13 @@ export const Phase1Workspace: React.FC<Phase1WorkspaceProps> = ({ onComparisonCh
               onRun={() => executeComparison(config)}
               isRunning={isRunning}
               errorMessage={runError ? toProductLanguage(runError) : null}
+              datasets={datasets}
+              datasetName={datasetName}
+              onDatasetChange={setDatasetName}
+              runCount={runCount}
+              randomSeed={randomSeed}
+              onRunCountChange={setRunCount}
+              onRandomSeedChange={setRandomSeed}
             />
             {comparison && <ComparisonResults comparison={comparison} />}
           </>

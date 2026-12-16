@@ -4,9 +4,10 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
-import { comparisonApi, consolidationApi, phase2Api } from '../services/api';
+import { comparisonApi, consolidationApi, experimentApi, phase2Api } from '../services/api';
 import type { ConsolidationComparisonResponse } from '../types/comparison';
 import type { ConsolidationMetadataResponse } from '../types/consolidation';
+import type { DatasetAvailability, ExperimentResult } from '../types/experiments';
 import type { Phase2Status } from '../types/phase2';
 
 vi.mock('recharts', () => {
@@ -30,6 +31,14 @@ vi.mock('recharts', () => {
 vi.mock('../services/api', () => ({
   archiveApi: { getOptimization: vi.fn(), getSummary: vi.fn() },
   comparisonApi: { run: vi.fn() },
+  experimentApi: {
+    listDatasets: vi.fn(),
+    run: vi.fn().mockResolvedValue({ status: 'completed' }),
+    history: vi.fn(),
+    get: vi.fn(),
+    getReport: vi.fn(),
+    research: vi.fn(),
+  },
   consolidationApi: { getMetadata: vi.fn(), previewAzure: vi.fn(), runConsolidation: vi.fn() },
   phase2Api: {
     anomaly: vi.fn(),
@@ -221,15 +230,40 @@ function comparisonResponse(
   };
 }
 
-function renderApp() {
+function renderApp(datasets: DatasetAvailability[] = [{
+  name: 'synthetic',
+  kind: 'synthetic',
+  available: true,
+  supported: true,
+  path: null,
+  description: 'Manual workload',
+  preprocessing_status: 'Synthetic test workload',
+  missing_reason: null,
+}]) {
   vi.mocked(consolidationApi.getMetadata).mockResolvedValue(metadata);
   vi.mocked(phase2Api.getStatus).mockResolvedValue(status);
+  vi.mocked(experimentApi.listDatasets).mockResolvedValue({ datasets });
+  vi.mocked(experimentApi.run).mockResolvedValue({
+    experiment_id: 'experiment-test',
+    status: 'completed',
+    started_at: '',
+    completed_at: '',
+    dataset: {},
+    configuration: {},
+    algorithms: {},
+    aggregate_statistics: {},
+    step_timeseries: {},
+    metadata: {},
+    run_results: [],
+    insights: [],
+    limitations: [],
+  });
   return render(<App />);
 }
 
 async function openComparison() {
   fireEvent.click(within(screen.getByRole('navigation')).getByRole('button', { name: 'Simulation Setup' }));
-  await screen.findByRole('button', { name: 'Start Simulation' });
+  await screen.findByRole('button', { name: 'Run Benchmark Experiment' }, { timeout: 5000 });
 }
 
 beforeEach(() => {
@@ -246,10 +280,14 @@ describe('shared-scenario comparison workflow', () => {
 
     expect(consolidationApi.getMetadata).toHaveBeenCalledTimes(1);
     expect(comparisonApi.run).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Start Simulation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Run Benchmark Experiment' }));
 
     await screen.findByText('Simulation completed');
     expect(comparisonApi.run).toHaveBeenCalledTimes(1);
+    expect(experimentApi.run).toHaveBeenCalledWith(expect.objectContaining({
+      runs: 5,
+      algorithms: expect.arrayContaining(['Predictive Energy-Aware (Original)']),
+    }));
     expect(comparisonApi.run).toHaveBeenCalledWith({
       scenario: expect.objectContaining({
         num_servers: 4,
@@ -263,6 +301,209 @@ describe('shared-scenario comparison workflow', () => {
     expect(phase2Api.operationalMigrate).not.toHaveBeenCalled();
   });
 
+  it('disables datasets that are present but unsupported for benchmarking', async () => {
+    renderApp([
+      {
+        name: 'synthetic',
+        kind: 'synthetic',
+        available: true,
+        supported: true,
+        path: null,
+        description: 'Manual workload',
+        preprocessing_status: 'Synthetic test workload',
+        missing_reason: null,
+      },
+      {
+        name: 'azure_2020_available',
+        kind: 'real',
+        available: true,
+        supported: false,
+        path: 'azure-2020.sqlite',
+        description: 'Azure allocation trace',
+        preprocessing_status: 'Ambiguous VM sizing',
+        missing_reason: 'No valid unique machine/type mapping.',
+      },
+    ]);
+    await openComparison();
+
+    expect(screen.getByRole('option', { name: /azure_2020_available/ })).toBeDisabled();
+    expect(screen.getByText(/No valid unique machine\/type mapping/)).toBeInTheDocument();
+  });
+
+  it('labels the selected-dataset benchmark separately from the scenario comparison', async () => {
+    const datasets: DatasetAvailability[] = [
+      {
+        name: 'synthetic',
+        kind: 'synthetic',
+        available: true,
+        supported: true,
+        path: null,
+        description: 'Manual workload',
+        preprocessing_status: 'Synthetic test workload',
+        missing_reason: null,
+      },
+      {
+        name: 'azure_2019_expanded_cohort_a',
+        kind: 'real',
+        available: true,
+        supported: true,
+        path: 'cohort-a.parquet',
+        description: 'Azure CPU trace',
+        preprocessing_status: 'Validated cohort',
+        missing_reason: null,
+      },
+    ];
+    const benchmark: ExperimentResult = {
+      experiment_id: 'azure-dataset-benchmark',
+      status: 'completed',
+      started_at: '',
+      completed_at: '',
+      dataset: {
+        name: 'Azure 2019 Cohort A',
+        preprocessing: 'Validated Azure 2019 cohort.',
+      },
+      configuration: {
+        cluster_size: 4,
+        vm_count: 12,
+        simulation_steps: 12,
+        host_cpu_capacity: 32,
+        host_memory_capacity: 128,
+        sla_target_headroom: 0.9,
+        evaluation_split: 'test',
+        optimized_migration_penalty_factor: 2.5,
+      },
+      algorithms: { StaticAllocation: { total_energy_kwh: 2 } },
+      aggregate_statistics: {},
+      step_timeseries: {},
+      metadata: { random_seeds: [42] },
+      run_results: [],
+      insights: [],
+      limitations: [],
+    };
+    vi.mocked(comparisonApi.run).mockResolvedValue(comparisonResponse());
+    renderApp(datasets);
+    vi.mocked(experimentApi.run).mockResolvedValue(benchmark);
+    await openComparison();
+    fireEvent.change(await screen.findByLabelText('Selected dataset'), {
+      target: { value: 'azure_2019_expanded_cohort_a' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Run Benchmark Experiment' }));
+
+    expect(await screen.findByRole('heading', { name: 'Two-method scenario comparison' })).toBeInTheDocument();
+    expect(screen.getByText(/The selected dataset, seed, and run count configure the seven-method dataset benchmark/)).toBeInTheDocument();
+    expect(screen.getByText(/The two-method scenario comparison uses the workload mode and VM inputs below/)).toBeInTheDocument();
+    expect(experimentApi.run).toHaveBeenCalledWith(expect.objectContaining({
+      dataset_name: 'azure_2019_expanded_cohort_a',
+    }));
+    expect(comparisonApi.run).toHaveBeenCalledWith(expect.objectContaining({
+      scenario: expect.objectContaining({ workload_mode: 'manual' }),
+    }));
+    fireEvent.click(within(screen.getByRole('navigation')).getByRole('button', { name: 'Benchmark Comparison' }));
+    expect(await screen.findByText(/Latest experiment: azure-dataset-benchmark/)).toBeInTheDocument();
+    expect(screen.getByText(/Benchmark configuration: 12 VMs, 4 hosts, 12 steps, 32 CPU cores\/host, 128 GB RAM\/host/))
+      .toBeInTheDocument();
+    expect(screen.getByText(/separate from the two-method scenario comparison in Simulation/)).toBeInTheDocument();
+  });
+
+  it('shows seed variability, original-versus-optimized outcomes, and decision explanations', async () => {
+    const distribution = (mean: number, std = 0) => ({
+      mean,
+      std,
+      min: mean,
+      max: mean,
+    });
+    const experiment: ExperimentResult = {
+      experiment_id: 'experiment-dashboard',
+      status: 'completed',
+      started_at: '',
+      completed_at: '',
+      dataset: {
+        name: 'Microsoft Azure 2019',
+        sha256: 'fixture-dataset-hash',
+        preprocessing: 'Validated test trace.',
+      },
+      configuration: { optimized_migration_penalty_factor: 2.5 },
+      algorithms: {
+        'Predictive Energy-Aware (Original)': {
+          total_energy_kwh: 1,
+          migration_count: 10,
+          active_hosts_mean: 8,
+          sla_violation_count: 0,
+        },
+        'Predictive Energy-Aware (Proposed)': {
+          total_energy_kwh: 0.95,
+          migration_count: 8,
+          active_hosts_mean: 7,
+          sla_violation_count: 1,
+          metadata: { decision_reason_counts: { 'migration:predictive_specpower_consolidation': 4 } },
+        },
+        StaticAllocation: {
+          total_energy_kwh: 1.2,
+          migration_count: 0,
+          active_hosts_mean: 4,
+          sla_violation_count: 0,
+        },
+      },
+      aggregate_statistics: {
+        'Predictive Energy-Aware (Original)': {
+          total_energy_kwh: distribution(1, 0.1),
+          migration_count: distribution(10, 1),
+          active_hosts_mean: distribution(8, 0.5),
+          sla_violation_count: distribution(0),
+        },
+        'Predictive Energy-Aware (Proposed)': {
+          total_energy_kwh: distribution(0.95, 0.08),
+          migration_count: distribution(8, 1),
+          active_hosts_mean: distribution(7, 0.5),
+          sla_violation_count: distribution(1),
+        },
+        StaticAllocation: {
+          total_energy_kwh: distribution(1.2, 0.1),
+          migration_count: distribution(0),
+          active_hosts_mean: distribution(4),
+          sla_violation_count: distribution(0),
+        },
+      },
+      step_timeseries: {},
+      metadata: {
+        random_seeds: [42, 43],
+        prediction_accuracy: {
+          status: 'measured',
+          source: 'fixture forecaster',
+          runs: 2,
+          p50_mae_percentage_points: distribution(1.25, 0.1),
+          p90_empirical_coverage: distribution(0.95, 0.01),
+        },
+      },
+      run_results: [
+        { input_telemetry_sha256: 'workload-a', vm_sample_sha256: 'cohort-a' },
+        { input_telemetry_sha256: 'workload-b', vm_sample_sha256: 'cohort-b' },
+      ],
+      insights: ['Fixture measured insight'],
+      limitations: [],
+    };
+    vi.mocked(comparisonApi.run).mockResolvedValue(comparisonResponse());
+    renderApp();
+    vi.mocked(experimentApi.run).mockResolvedValue(experiment);
+    await openComparison();
+    fireEvent.click(screen.getByRole('button', { name: 'Run Benchmark Experiment' }));
+    await screen.findByText('Simulation completed');
+
+    fireEvent.click(within(screen.getByRole('navigation')).getByRole('button', { name: 'Benchmark Comparison' }));
+    expect(await screen.findByText(/Latest experiment: experiment-dashboard/)).toBeInTheDocument();
+    expect(screen.getByText('5.00% lower')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(/recorded SLA events/);
+    expect(screen.getByText(/unique input telemetry fingerprints: 2\/2/)).toBeInTheDocument();
+    expect(screen.getByText('Predictive Energy-Aware (Proposed)', { exact: true }))
+      .not.toHaveTextContent('lowest energy');
+
+    fireEvent.click(within(screen.getByRole('navigation')).getByRole('button', { name: 'AI Insights' }));
+    expect(await screen.findByText('Forecast accuracy · measured')).toBeInTheDocument();
+    expect(screen.getByText(/P50 MAE: 1.25 percentage points/)).toBeInTheDocument();
+    expect(screen.getByText(/migration: predictive specpower consolidation: 4/)).toBeInTheDocument();
+    expect(screen.getByText(/configured migration\/transition-energy gate is 2\.50×/)).toBeInTheDocument();
+  });
+
   it('shows loading, both implementation results, provenance, and a signed energy delta', async () => {
     let resolveRun!: (response: ConsolidationComparisonResponse) => void;
     vi.mocked(comparisonApi.run).mockReturnValue(
@@ -270,7 +511,7 @@ describe('shared-scenario comparison workflow', () => {
     );
     renderApp();
     await openComparison();
-    fireEvent.click(screen.getByRole('button', { name: 'Start Simulation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Run Benchmark Experiment' }));
 
     expect(screen.getByRole('button', { name: /SIMULATION RUNNING/ })).toBeDisabled();
     expect(screen.getByText('Simulation running')).toBeInTheDocument();
@@ -305,14 +546,14 @@ describe('shared-scenario comparison workflow', () => {
     }));
     renderApp();
     await openComparison();
-    fireEvent.click(screen.getByRole('button', { name: 'Start Simulation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Run Benchmark Experiment' }));
 
     expect(await screen.findByText('Simulation partially completed')).toBeInTheDocument();
     expect(screen.getByText('Failed: Proposed AI Implementation unavailable')).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/Phase\s*[12]/i);
 
     vi.mocked(comparisonApi.run).mockRejectedValueOnce(new Error('Comparison endpoint unavailable'));
-    fireEvent.click(screen.getByRole('button', { name: 'Start Simulation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Run Benchmark Experiment' }));
     expect(await screen.findByText(/Comparison endpoint unavailable/)).toBeInTheDocument();
     expect(screen.queryByText('Simulation partially completed')).not.toBeInTheDocument();
   });
@@ -334,7 +575,7 @@ describe('shared-scenario comparison workflow', () => {
     }));
     renderApp();
     await openComparison();
-    fireEvent.click(screen.getByRole('button', { name: 'Start Simulation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Run Benchmark Experiment' }));
 
     expect(await screen.findByText('+1.0000 kWh')).toBeInTheDocument();
     expect(screen.getByText('Existing Implementation used less modeled energy in this scenario.')).toBeInTheDocument();
@@ -355,7 +596,7 @@ describe('shared-scenario comparison workflow', () => {
     }));
     renderApp();
     await openComparison();
-    fireEvent.click(screen.getByRole('button', { name: 'Start Simulation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Run Benchmark Experiment' }));
 
     expect(await screen.findByText('Both implementations used the same modeled energy in this scenario.')).toBeInTheDocument();
     expect(screen.getByText('Energy change: 0.00%')).toBeInTheDocument();
@@ -365,7 +606,7 @@ describe('shared-scenario comparison workflow', () => {
     vi.mocked(comparisonApi.run).mockResolvedValue(comparisonResponse());
     renderApp();
     await openComparison();
-    fireEvent.click(screen.getByRole('button', { name: 'Start Simulation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Run Benchmark Experiment' }));
     await screen.findByText('Simulation completed');
 
     fireEvent.change(screen.getByLabelText('Servers (Cluster)'), { target: { value: '5' } });
@@ -377,7 +618,7 @@ describe('shared-scenario comparison workflow', () => {
     vi.mocked(comparisonApi.run).mockResolvedValue(comparisonResponse());
     renderApp();
     await openComparison();
-    fireEvent.click(screen.getByRole('button', { name: 'Start Simulation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Run Benchmark Experiment' }));
     await screen.findByText('Simulation completed');
 
     fireEvent.click(within(screen.getByRole('navigation')).getByRole('button', { name: 'Workload Forecast' }));
@@ -393,7 +634,7 @@ describe('shared-scenario comparison workflow', () => {
     vi.mocked(comparisonApi.run).mockResolvedValue(comparisonResponse());
     renderApp();
     await openComparison();
-    fireEvent.click(screen.getByRole('button', { name: 'Start Simulation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Run Benchmark Experiment' }));
     await screen.findByText('Simulation completed');
 
     const navigation = within(screen.getByRole('navigation'));

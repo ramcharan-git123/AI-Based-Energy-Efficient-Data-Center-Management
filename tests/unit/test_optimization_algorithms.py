@@ -110,6 +110,46 @@ def test_predictive_optimizer_anti_thrashing_gate() -> None:
     assert len(plan.migrations) == 0
 
 
+def test_predictive_optimizer_higher_penalty_reduces_migration_churn() -> None:
+    def build_plan(penalty_factor: float) -> list:
+        cluster = DataCenterCluster.create(size=2)
+        target = cluster.get_host("host_000")
+        source = cluster.get_host("host_001")
+        target_vm = VirtualMachine(
+            vm_id="target",
+            requested_cpu=0.6,
+            requested_memory=0.5,
+            current_cpu_utilization=0.8,
+        )
+        source_vm = VirtualMachine(
+            vm_id="source",
+            requested_cpu=0.1,
+            requested_memory=0.1,
+            current_cpu_utilization=0.5,
+        )
+        target.allocate_vm(target_vm)
+        source.allocate_vm(source_vm)
+        optimizer = PredictiveEnergyAwareOptimizer(
+            migration_penalty_factor=penalty_factor,
+            migration_energy_kwh=0.006,
+        )
+        return optimizer.optimize_step(
+            cluster,
+            step_index=0,
+            vms={"target": target_vm, "source": source_vm},
+        ).migrations
+
+    original_plan = build_plan(1.25)
+    optimized_plan = build_plan(3.0)
+
+    assert [action.vm_id for action in original_plan] == ["source"]
+    assert optimized_plan == []
+
+
+def test_predictive_optimizer_uses_configured_default_penalty() -> None:
+    assert PredictiveEnergyAwareOptimizer().migration_penalty_factor == 2.5
+
+
 def test_predictive_optimizer_proactive_wakeup() -> None:
     cluster = DataCenterCluster.create(size=2)
     h0 = cluster.get_host("host_000")

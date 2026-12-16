@@ -48,6 +48,11 @@ logs/*.log
 reports/*.html
 reports/*.pdf
 !reports/.gitkeep
+reports/experiments/history/*.json
+reports/experiments/figures/
+
+# Generated local UI verification assets
+frontend/screenshots/
 
 # Node / Frontend build (for future use)
 node_modules/

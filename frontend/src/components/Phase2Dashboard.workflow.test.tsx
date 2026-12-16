@@ -44,6 +44,14 @@ vi.mock('../services/api', () => ({
     previewAzure: vi.fn(),
     runConsolidation: vi.fn(),
   },
+  experimentApi: {
+    listDatasets: vi.fn(),
+    run: vi.fn().mockResolvedValue({ status: 'completed' }),
+    history: vi.fn(),
+    get: vi.fn(),
+    getReport: vi.fn(),
+    research: vi.fn(),
+  },
   phase2Api: {
     anomaly: vi.fn(),
     forecast: vi.fn(),
