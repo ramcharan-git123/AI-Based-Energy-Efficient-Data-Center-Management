@@ -281,11 +281,18 @@ class Phase2VMInput(BaseModel):
     requested_cpu: float = Field(..., gt=0.0, le=512.0)
     requested_memory: float = Field(..., gt=0.0, le=8192.0)
     current_cpu_utilization: float = Field(default=0.25, ge=0.0, le=1.0)
+    current_memory_utilization: float = Field(default=1.0, ge=0.0, le=1.0)
     assigned_host_id: str | None = Field(default=None, min_length=1, max_length=64)
     features: Phase2FeatureVector | None = None
     forecast_signal: Phase2VMForecastOverride | None = None
 
-    @field_validator("requested_cpu", "requested_memory", "current_cpu_utilization", mode="before")
+    @field_validator(
+        "requested_cpu",
+        "requested_memory",
+        "current_cpu_utilization",
+        "current_memory_utilization",
+        mode="before",
+    )
     @classmethod
     def _validate_numeric(cls, value: Any) -> Any:
         return _reject_bool_or_nonfinite(value, "vm_input")
@@ -412,14 +419,52 @@ class Phase2MigrateRequest(BaseModel):
     idle_target_state: Literal["STANDBY", "LOW_POWER", "OFF"] = "STANDBY"
     cpu_safety_margin: float = Field(default=0.85, gt=0.0, le=1.0)
     cooldown_steps: int = Field(default=2, ge=0, le=100)
-    last_migrated_step: dict[str, int] = Field(default_factory=dict)
-    safe_demands: dict[str, float] | None = None
+    last_migrated_step: dict[str, int] = Field(
+        default_factory=dict,
+        description="Deprecated simulation-only hint; server-owned migration history is authoritative.",
+    )
+    safe_demands: dict[str, float] | None = Field(
+        default=None,
+        description="Deprecated simulation hint; server-derived VM demand is authoritative.",
+    )
     invalid_forecast_vms: list[str] = Field(default_factory=list)
 
     @field_validator("step_index", "time_step_seconds", "cooldown_steps", "cpu_safety_margin", mode="before")
     @classmethod
     def _reject_bool_scalars(cls, value: Any) -> Any:
         return _reject_bool_or_nonfinite(value, "migration_config")
+
+    @field_validator("last_migrated_step", mode="before")
+    @classmethod
+    def _validate_last_migrated_step(cls, value: Any) -> Any:
+        if value is None:
+            return value
+        if not isinstance(value, dict):
+            raise ValueError("last_migrated_step must be a string-keyed object.")
+        for vm_id, step in value.items():
+            if not isinstance(vm_id, str) or not vm_id:
+                raise ValueError("last_migrated_step VM IDs must be non-empty strings.")
+            if isinstance(step, bool) or not isinstance(step, int):
+                raise ValueError("last_migrated_step values must be integers.")
+            if step < 0:
+                raise ValueError("last_migrated_step values must be non-negative.")
+        return value
+
+    @field_validator("safe_demands", mode="before")
+    @classmethod
+    def _validate_safe_demand_hints(cls, value: Any) -> Any:
+        if value is None:
+            return value
+        if not isinstance(value, dict):
+            raise ValueError("safe_demands must be a string-keyed object.")
+        for vm_id, demand in value.items():
+            if not isinstance(vm_id, str) or not vm_id:
+                raise ValueError("safe_demands VM IDs must be non-empty strings.")
+            if isinstance(demand, bool) or not isinstance(demand, (int, float)):
+                raise ValueError("safe_demands values must be finite numbers.")
+            if not math.isfinite(float(demand)) or float(demand) < 0.0:
+                raise ValueError("safe_demands values must be finite and non-negative.")
+        return value
 
 
 class Phase2MigrateResponse(BaseModel):
@@ -462,6 +507,7 @@ class Phase2SLAStepInput(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    step_index: int | None = Field(default=None, ge=0)
     hosts: list[Phase2HostSpec] = Field(..., min_length=1, max_length=200)
     vms: list[Phase2SLAVMStepInput] = Field(..., min_length=1, max_length=500)
     migrated_vm_ids: list[str] = Field(default_factory=list)
@@ -479,6 +525,10 @@ class Phase2SLARequest(BaseModel):
     migration_duration_sec: float = Field(default=30.0, gt=0.0)
     time_step_seconds: float = Field(default=300.0, gt=0.0)
     beta_mig_sensitivity_grid: list[float] = Field(default_factory=lambda: [0.05, 0.10, 0.15])
+    hypothetical: bool = Field(
+        default=False,
+        description="Explicitly allow hypothetical migration claims for simulation-only SLA studies.",
+    )
 
     @field_validator(
         "total_energy_kwh",

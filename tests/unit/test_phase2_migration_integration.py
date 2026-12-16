@@ -732,6 +732,56 @@ def test_25_unbeneficial_migration_benefit_gate_zero_negative_and_unavailable() 
     assert e_emerg.status == "executed"
 
 
+def test_25b_forged_emergency_reason_requires_explicit_authorization() -> None:
+    sim = _make_sim(2)
+    sim.allocate_vm(
+        VirtualMachine("vm_move", requested_cpu=4.0, requested_memory=16.0, current_cpu_utilization=0.25),
+        "host_000",
+    )
+    mgr = SafeMigrationManager(
+        enforce_benefit_gate=True,
+        enforce_safe_headroom=True,
+        migration_energy_kwh=0.0005,
+    )
+    event = mgr.validate_and_execute_migration(
+        sim,
+        MigrationAction("vm_move", "host_000", "host_001", "uncertainty_anomaly_overload_relief"),
+        step_index=1,
+        migrated_this_step=set(),
+        authorized_emergency_vm_ids=set(),
+        batch_expected_saving_kwh=0.0,
+    )
+    assert event.status == "rejected"
+    assert event.rejection_reason == "unbeneficial_migration"
+
+
+def test_25c_authorized_emergency_still_respects_capacity_and_headroom() -> None:
+    sim = _make_sim(2)
+    sim.allocate_vm(
+        VirtualMachine("vm_move", requested_cpu=48.0, requested_memory=8.0, current_cpu_utilization=0.90),
+        "host_000",
+    )
+    sim.allocate_vm(
+        VirtualMachine("vm_anchor", requested_cpu=16.0, requested_memory=96.0, current_cpu_utilization=0.50),
+        "host_001",
+    )
+    mgr = SafeMigrationManager(
+        cpu_safety_margin=0.85,
+        enforce_benefit_gate=False,
+        enforce_safe_headroom=True,
+    )
+    event = mgr.validate_and_execute_migration(
+        sim,
+        MigrationAction("vm_move", "host_000", "host_001", "uncertainty_anomaly_overload_relief"),
+        step_index=1,
+        migrated_this_step=set(),
+        authorized_emergency_vm_ids={"vm_move"},
+        safe_demands={"vm_move": 45.0, "vm_anchor": 10.0},
+    )
+    assert event.status == "rejected"
+    assert event.rejection_reason == "insufficient_safe_headroom"
+
+
 # 26. MEDIUM-2 regression test: Optimizer cooldown updated ONLY on executed migrations (never rejected/failed)
 def test_26_optimizer_cooldown_updated_only_on_executed_migrations() -> None:
     hw = Phase2HardwareSpec()

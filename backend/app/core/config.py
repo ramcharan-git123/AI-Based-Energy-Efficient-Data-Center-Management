@@ -85,6 +85,9 @@ class AppSettings(BaseModel):
     environment: str = "development"
     debug: bool = True
     random_seed: int = 42
+    phase2_cluster_id: str = "single-user-default"
+    phase2_single_worker_confirmed: bool = False
+    phase2_deployment_profile: str = "unsupported"
     base_dir: Path = Field(default=WORKSPACE_ROOT)
     data_dir: Path = Field(default=WORKSPACE_ROOT / "data")
     dataset_dir: Path = Field(default=Path(r"D:\Main el datasets"))
@@ -135,11 +138,29 @@ def load_settings(config_yaml_path: Path | None = None) -> AppSettings:
 
     env_seed = os.getenv("RANDOM_SEED")
     seed_val = int(env_seed) if env_seed else raw_cfg.get("random_seed", 42)
+    env_phase2_cluster_id = os.getenv(
+        "PHASE2_CLUSTER_ID",
+        raw_cfg.get("phase2_cluster_id", "single-user-default"),
+    )
+    env_single_worker = os.getenv("PHASE2_SINGLE_WORKER")
+    env_deployment_profile = os.getenv("PHASE2_DEPLOYMENT_PROFILE")
+    single_worker_confirmed = (
+        env_single_worker.lower() in ("true", "1")
+        if env_single_worker
+        else bool(raw_cfg.get("phase2_single_worker_confirmed", False))
+    )
+    deployment_profile = str(
+        env_deployment_profile
+        or raw_cfg.get("phase2_deployment_profile", "unsupported")
+    ).strip().lower()
 
     return AppSettings(
         environment=os.getenv("ENV", raw_cfg.get("environment", "development")),
         debug=debug_val,
         random_seed=seed_val,
+        phase2_cluster_id=str(env_phase2_cluster_id),
+        phase2_single_worker_confirmed=single_worker_confirmed,
+        phase2_deployment_profile=deployment_profile,
         dataset_dir=dataset_dir_val,
         dataset_files=DatasetFilesConfig(**files_raw),
         simulation=SimulationConfig(**raw_cfg.get("simulation", {})),

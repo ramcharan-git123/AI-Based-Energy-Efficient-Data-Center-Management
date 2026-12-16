@@ -129,6 +129,7 @@ class SafeMigrationManager:
         expected_total_ram: float | None = None,
         batch_expected_saving_kwh: float | None = None,
         batch_size: int = 1,
+        authorized_emergency_vm_ids: set[str] | None = None,
     ) -> MigrationEvent:
         """Execute one migration through full safety validation, rollback guard & conservation check."""
         t0 = time.perf_counter()
@@ -137,7 +138,10 @@ class SafeMigrationManager:
         vm_id = action.vm_id
         src_id = action.source_host_id
         tgt_id = action.target_host_id
-        is_emergency = action.reason in EMERGENCY_MIGRATION_REASONS
+        if authorized_emergency_vm_ids is None:
+            is_emergency = action.reason in EMERGENCY_MIGRATION_REASONS
+        else:
+            is_emergency = vm_id in authorized_emergency_vm_ids
         vm_risk = (risk_meta or {}).get(vm_id, {})
         unc_w = float(vm_risk.get("uncertainty_width_pct", 0.0))
         anom_sev = float(vm_risk.get("anomaly_severity", 0.0))
@@ -416,6 +420,7 @@ class SafeMigrationManager:
         expected_total_cpu: float | None = None,
         expected_total_ram: float | None = None,
         predicted_plan_savings_kwh: float | None = None,
+        authorized_emergency_vm_ids: set[str] | None = None,
     ) -> list[MigrationEvent]:
         """Execute an ordered list of MigrationActions through full safety & rollback guards."""
         migrated_this_step: set[str] = set()
@@ -427,6 +432,7 @@ class SafeMigrationManager:
                 action=action,
                 step_index=step_index,
                 migrated_this_step=migrated_this_step,
+                authorized_emergency_vm_ids=authorized_emergency_vm_ids,
                 safe_demands=safe_demands,
                 risk_meta=risk_meta,
                 invalid_forecast_vms=invalid_forecast_vms,

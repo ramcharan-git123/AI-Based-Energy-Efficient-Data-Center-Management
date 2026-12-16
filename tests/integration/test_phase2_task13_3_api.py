@@ -2,20 +2,38 @@
 
 from __future__ import annotations
 
+import asyncio
 import math
+import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Barrier
 
 import numpy as np
 import pandas as pd
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from backend.app.main import app
+from backend.app.api.v1.phase2 import router as phase2_router
+from backend.app.core.config import settings
+from backend.app.core.deployment import (
+    install_operational_phase2_middleware,
+    is_operational_phase2_validated,
+    mark_operational_phase2_validated,
+    reset_operational_phase2_validation,
+)
+from backend.app.main import (
+    app,
+    validate_phase2_single_worker_deployment,
+    validate_phase2_worker_configuration,
+)
 from backend.app.services.phase2_service import (
     Phase2Service,
     clear_phase2_service_cache,
     get_phase2_service,
 )
+from simulation.core import DataCenterSimulator
 
 
 def _sample_feature_payload(base_cpu: float = 20.0) -> dict[str, float]:
@@ -66,9 +84,13 @@ def _create_synthetic_anomaly_parquet(path: Path, n_steps: int = 50, n_vms: int 
 def _reset_overrides_and_caches():
     app.dependency_overrides.clear()
     clear_phase2_service_cache()
+    reset_operational_phase2_validation(app)
+    # Explicitly establish test-only successful startup for existing operational API tests.
+    mark_operational_phase2_validated(app)
     yield
     app.dependency_overrides.clear()
     clear_phase2_service_cache()
+    reset_operational_phase2_validation(app)
 
 
 client = TestClient(app)
@@ -344,7 +366,7 @@ def test_phase2_safe_migration_preserves_task9_rejections_and_lifecycle_restrict
         ],
     }
 
-    resp = client.post("/api/v1/phase2/migrate", json=payload)
+    resp = client.post("/api/v1/phase2/simulate/migrate", json=payload)
     assert resp.status_code == 200
     body = resp.json()
 
@@ -402,6 +424,7 @@ def test_phase2_sla_metrics_exact_calculations_and_boundaries() -> None:
         "migration_duration_sec": 30.0,
         "time_step_seconds": 300.0,
         "beta_mig_sensitivity_grid": [0.05, 0.10, 0.15],
+        "hypothetical": True,
         "steps": [
             {
                 "hosts": step_hosts,
@@ -462,7 +485,7 @@ def test_phase2_sla_metrics_exact_calculations_and_boundaries() -> None:
         ],
     }
 
-    resp = client.post("/api/v1/phase2/sla", json=req)
+    resp = client.post("/api/v1/phase2/simulate/sla", json=req)
     assert resp.status_code == 200
     body = resp.json()
 
@@ -489,7 +512,7 @@ def test_phase2_sla_metrics_exact_calculations_and_boundaries() -> None:
 
     # Zero migrations -> PDM=0 -> SLAV=ESV=0 even when SLATAH=0.25
     req_nomig = {**req, "steps": [{**req["steps"][0], "migrated_vm_ids": []}, req["steps"][1]]}
-    r_nomig = client.post("/api/v1/phase2/sla", json=req_nomig)
+    r_nomig = client.post("/api/v1/phase2/simulate/sla", json=req_nomig)
     assert r_nomig.status_code == 200
     assert r_nomig.json()["measured_simulation_outcomes"]["slatah_ratio"] == pytest.approx(0.25, abs=1e-7)
     assert r_nomig.json()["assumption_dependent_and_derived_metrics"]["pdm_ratio"] == 0.0
@@ -520,6 +543,1023 @@ def test_phase2_sla_malformed_and_missing_inputs() -> None:
         ],
     }
     assert client.post("/api/v1/phase2/sla", json=bad_win).status_code == 422
+
+
+def test_phase2_forged_emergency_reason_remains_routine_and_cannot_bypass_cooldown() -> None:
+    payload = {
+        "step_index": 12,
+        "cooldown_steps": 2,
+        "last_migrated_step": {"vm-cool": 11},
+        "hosts": _migration_hosts(),
+        "vms": [
+            {
+                "vm_id": "vm-cool",
+                "requested_cpu": 4.0,
+                "requested_memory": 16.0,
+                "current_cpu_utilization": 0.25,
+                "assigned_host_id": "host-0",
+            }
+        ],
+        "migrations": [
+            {
+                "vm_id": "vm-cool",
+                "source_host_id": "host-0",
+                "target_host_id": "host-1",
+                "reason": "uncertainty_anomaly_overload_relief",
+            }
+        ],
+        "transitions": [],
+    }
+    resp = client.post("/api/v1/phase2/migrate", json=payload)
+    assert resp.status_code == 200
+    event = resp.json()["migration_events"][0]
+    assert event["reason"] == "consolidation"
+    assert event["status"] == "executed"
+    assert event["rejection_reason"] is None
+
+
+def test_phase2_forged_emergency_reason_cannot_bypass_real_server_cooldown() -> None:
+    first = {
+        "step_index": 12,
+        "hosts": _migration_hosts(),
+        "vms": [
+            {
+                "vm_id": "vm-cool",
+                "requested_cpu": 4.0,
+                "requested_memory": 16.0,
+                "current_cpu_utilization": 0.25,
+                "assigned_host_id": "host-0",
+            }
+        ],
+        "migrations": [
+            {
+                "vm_id": "vm-cool",
+                "source_host_id": "host-0",
+                "target_host_id": "host-1",
+            }
+        ],
+        "transitions": [],
+    }
+    first_resp = client.post("/api/v1/phase2/migrate", json=first)
+    assert first_resp.status_code == 200
+    assert first_resp.json()["migration_events"][0]["status"] == "executed"
+
+    forged = {
+        **first,
+        "step_index": 13,
+        "vms": [
+            {
+                "vm_id": "vm-cool",
+                "requested_cpu": 4.0,
+                "requested_memory": 16.0,
+                "current_cpu_utilization": 0.25,
+                "assigned_host_id": "host-1",
+            }
+        ],
+        "migrations": [
+            {
+                "vm_id": "vm-cool",
+                "source_host_id": "host-1",
+                "target_host_id": "host-0",
+                "reason": "uncertainty_anomaly_overload_relief",
+            }
+        ],
+    }
+    forged_resp = client.post("/api/v1/phase2/migrate", json=forged)
+    assert forged_resp.status_code == 200
+    event = forged_resp.json()["migration_events"][0]
+    assert event["status"] == "rejected"
+    assert event["rejection_reason"] in {"cooldown_active", "reservation_active"}
+
+
+def test_phase2_safe_demands_are_server_derived_not_caller_override() -> None:
+    payload = {
+        "step_index": 12,
+        "cpu_safety_margin": 1.0,
+        "safe_demands": {"vm-heavy": 1.0, "vm-anchor": 1.0},
+        "hosts": _migration_hosts(),
+        "vms": [
+            {
+                "vm_id": "vm-heavy",
+                "requested_cpu": 48.0,
+                "requested_memory": 8.0,
+                "current_cpu_utilization": 0.90,
+                "assigned_host_id": "host-0",
+            },
+            {
+                "vm_id": "vm-anchor",
+                "requested_cpu": 16.0,
+                "requested_memory": 96.0,
+                "current_cpu_utilization": 0.50,
+                "assigned_host_id": "host-1",
+            },
+        ],
+        "migrations": [
+            {"vm_id": "vm-heavy", "source_host_id": "host-0", "target_host_id": "host-1"}
+        ],
+        "transitions": [],
+    }
+    resp = client.post("/api/v1/phase2/migrate", json=payload)
+    assert resp.status_code == 200
+    event = resp.json()["migration_events"][0]
+    assert event["status"] == "rejected"
+    assert event["rejection_reason"] in {
+        "cpu_capacity_exceeded",
+        "insufficient_safe_headroom",
+    }
+
+
+def test_phase2_cross_request_cooldown_uses_server_history() -> None:
+    first = {
+        "step_index": 12,
+        "hosts": _migration_hosts(),
+        "vms": [
+            {
+                "vm_id": "vm-small",
+                "requested_cpu": 4.0,
+                "requested_memory": 16.0,
+                "current_cpu_utilization": 0.25,
+                "assigned_host_id": "host-0",
+            }
+        ],
+        "migrations": [
+            {"vm_id": "vm-small", "source_host_id": "host-0", "target_host_id": "host-1"}
+        ],
+        "transitions": [],
+    }
+    first_resp = client.post("/api/v1/phase2/migrate", json=first)
+    assert first_resp.status_code == 200
+    assert first_resp.json()["migration_events"][0]["status"] == "executed"
+
+    second = {
+        **first,
+        "step_index": 13,
+        "last_migrated_step": {},
+        "hosts": _migration_hosts(),
+        "vms": [
+            {
+                "vm_id": "vm-small",
+                "requested_cpu": 4.0,
+                "requested_memory": 16.0,
+                "current_cpu_utilization": 0.25,
+                "assigned_host_id": "host-1",
+            }
+        ],
+        "migrations": [
+            {"vm_id": "vm-small", "source_host_id": "host-1", "target_host_id": "host-0"}
+        ],
+    }
+    second_resp = client.post("/api/v1/phase2/migrate", json=second)
+    assert second_resp.status_code == 200
+    event = second_resp.json()["migration_events"][0]
+    assert event["status"] == "rejected"
+    assert event["rejection_reason"] == "cooldown_active"
+
+
+def test_phase2_concurrent_same_vm_migration_reserves_atomically() -> None:
+    payload = {
+        "step_index": 12,
+        "hosts": _migration_hosts(),
+        "vms": [
+            {
+                "vm_id": "vm-concurrent",
+                "requested_cpu": 4.0,
+                "requested_memory": 16.0,
+                "current_cpu_utilization": 0.25,
+                "assigned_host_id": "host-0",
+            }
+        ],
+        "migrations": [
+            {
+                "vm_id": "vm-concurrent",
+                "source_host_id": "host-0",
+                "target_host_id": "host-1",
+            }
+        ],
+        "transitions": [],
+    }
+    barrier = Barrier(2)
+
+    def _send(_ignored: int) -> dict:
+        barrier.wait()
+        response = client.post("/api/v1/phase2/migrate", json=payload)
+        assert response.status_code == 200
+        return response.json()["migration_events"][0]
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        events = list(pool.map(_send, [0, 1]))
+
+    statuses = [event["status"] for event in events]
+    assert statuses.count("executed") == 1
+    rejected = [event for event in events if event["status"] == "rejected"]
+    assert len(rejected) == 1
+    assert rejected[0]["rejection_reason"] in {"reservation_active", "cooldown_active"}
+
+
+def test_phase2_reservation_releases_after_failure_and_exception() -> None:
+    svc = Phase2Service(auto_load=True, strict=True, use_shared_cache=False)
+    context = (("single-user-test", ("host-0", 56.0, 192.0, 1.5)),)
+    acquired, rejected = svc.reserve_migrations(
+        cluster_context=context,
+        vm_ids=["vm-failure"],
+        step_index=12,
+        cooldown_steps=2,
+    )
+    assert set(acquired) == {"vm-failure"}
+    assert len(acquired["vm-failure"]) >= 32
+    assert rejected == {}
+
+    svc.release_migration_reservations(context, acquired)
+    reacquired, rejected = svc.reserve_migrations(
+        cluster_context=context,
+        vm_ids=["vm-failure"],
+        step_index=13,
+        cooldown_steps=2,
+    )
+    assert set(reacquired) == {"vm-failure"}
+    assert rejected == {}
+    svc.release_migration_reservations(context, reacquired)
+
+
+def test_phase2_different_cluster_contexts_do_not_share_reservations() -> None:
+    svc = Phase2Service(auto_load=True, strict=True, use_shared_cache=False)
+    context_a = (("single-user-test", ("host-0", 56.0, 192.0, 1.5)),)
+    context_b = (("single-user-test", ("host-1", 56.0, 192.0, 1.5)),)
+
+    acquired_a, rejected_a = svc.reserve_migrations(
+        context_a, ["vm-same"], 12, 2
+    )
+    acquired_b, rejected_b = svc.reserve_migrations(
+        context_b, ["vm-same"], 12, 2
+    )
+
+    assert set(acquired_a) == {"vm-same"}
+    assert set(acquired_b) == {"vm-same"}
+    assert rejected_a == {}
+    assert rejected_b == {}
+    svc.release_migration_reservations(context_a, acquired_a)
+    svc.release_migration_reservations(context_b, acquired_b)
+
+
+def test_phase2_successful_migration_recorded_exactly_once() -> None:
+    svc = Phase2Service(auto_load=True, strict=True, use_shared_cache=False)
+    context = (("single-user-test", ("host-0", 56.0, 192.0, 1.5)),)
+    acquired, _ = svc.reserve_migrations(context, ["vm-once"], 12, 2)
+    assert set(acquired) == {"vm-once"}
+
+    svc.commit_successful_migrations(context, 12, ["vm-once"], acquired)
+    svc.commit_successful_migrations(context, 12, ["vm-once"], acquired)
+
+    assert svc.get_server_migration_history(context) == {"vm-once": 12}
+    with svc._migration_history_lock:
+        assert svc._sla_migration_events[context][12] == {"vm-once"}
+
+
+def test_phase2_old_token_cannot_release_or_commit_newer_reservation() -> None:
+    svc = Phase2Service(auto_load=True, strict=True, use_shared_cache=False)
+    context = (("single-user-test", ("host-0", 56.0, 192.0, 1.5)),)
+
+    old_acquired, _ = svc.reserve_migrations(context, ["vm-owner"], 12, 2)
+    old_token = old_acquired["vm-owner"]
+    svc.release_migration_reservations(context, old_acquired)
+
+    new_acquired, _ = svc.reserve_migrations(context, ["vm-owner"], 13, 2)
+    new_token = new_acquired["vm-owner"]
+    assert new_token != old_token
+
+    svc.release_migration_reservations(context, {"vm-owner": old_token})
+    assert (context, "vm-owner") in svc._migration_reservations
+
+    svc.commit_successful_migrations(
+        context,
+        13,
+        ["vm-owner"],
+        {"vm-owner": old_token},
+    )
+    assert svc.get_server_migration_history(context) == {}
+    assert (context, "vm-owner") in svc._migration_reservations
+
+    svc.commit_successful_migrations(context, 13, ["vm-owner"], new_acquired)
+    assert svc.get_server_migration_history(context) == {"vm-owner": 13}
+
+
+def test_phase2_reservation_does_not_expire_during_long_migration() -> None:
+    svc = Phase2Service(auto_load=True, strict=True, use_shared_cache=False)
+    context = (("single-user-test", ("host-0", 56.0, 192.0, 1.5)),)
+
+    acquired, rejected = svc.reserve_migrations(context, ["vm-long"], 12, 2)
+    assert set(acquired) == {"vm-long"}
+    assert rejected == {}
+
+    duplicate, duplicate_rejected = svc.reserve_migrations(context, ["vm-long"], 13, 2)
+    assert duplicate == {}
+    assert duplicate_rejected["vm-long"] == "reservation_active"
+
+    svc.commit_successful_migrations(context, 12, ["vm-long"], acquired)
+    assert svc.get_server_migration_history(context) == {"vm-long": 12}
+
+
+def test_phase2_operational_sla_accepts_verified_successful_migration() -> None:
+    migrate_payload = {
+        "step_index": 12,
+        "hosts": _migration_hosts(),
+        "vms": [
+            {
+                "vm_id": "vm-small",
+                "requested_cpu": 4.0,
+                "requested_memory": 16.0,
+                "current_cpu_utilization": 0.25,
+                "assigned_host_id": "host-0",
+            }
+        ],
+        "migrations": [
+            {"vm_id": "vm-small", "source_host_id": "host-0", "target_host_id": "host-1"}
+        ],
+        "transitions": [],
+    }
+    migrate_resp = client.post("/api/v1/phase2/migrate", json=migrate_payload)
+    assert migrate_resp.status_code == 200
+    assert migrate_resp.json()["migration_events"][0]["status"] == "executed"
+
+    sla_payload = {
+        "total_energy_kwh": 1.0,
+        "steps": [
+            {
+                "step_index": 12,
+                "hosts": _migration_hosts(),
+                "vms": [
+                    {
+                        "vm_id": "vm-small",
+                        "host_id": "host-1",
+                        "requested_cpu": 4.0,
+                        "realized_cpu_utilization": 0.25,
+                    }
+                ],
+                "migrated_vm_ids": ["vm-small"],
+            }
+        ],
+    }
+    sla_resp = client.post("/api/v1/phase2/sla", json=sla_payload)
+    assert sla_resp.status_code == 200
+    assert sla_resp.json()["provenance"]["migration_claim_mode"] == "server_verified_successful_migrations"
+
+
+def test_phase2_operational_sla_rejects_fabricated_migration_claim() -> None:
+    payload = {
+        "total_energy_kwh": 1.0,
+        "steps": [
+            {
+                "hosts": _migration_hosts(),
+                "vms": [
+                    {
+                        "vm_id": "fabricated-vm",
+                        "host_id": "host-0",
+                        "requested_cpu": 4.0,
+                        "realized_cpu_utilization": 0.25,
+                    }
+                ],
+                "migrated_vm_ids": ["fabricated-vm"],
+            }
+        ],
+    }
+    resp = client.post("/api/v1/phase2/sla", json=payload)
+    assert resp.status_code == 400
+
+
+def test_phase2_hypothetical_sla_is_isolated_to_simulation_route() -> None:
+    payload = {
+        "total_energy_kwh": 1.0,
+        "hypothetical": True,
+        "steps": [
+            {
+                "hosts": _migration_hosts(),
+                "vms": [
+                    {
+                        "vm_id": "hypothetical-vm",
+                        "host_id": "host-0",
+                        "requested_cpu": 4.0,
+                        "realized_cpu_utilization": 0.25,
+                    }
+                ],
+                "migrated_vm_ids": ["hypothetical-vm"],
+            }
+        ],
+    }
+    operational = client.post("/api/v1/phase2/sla", json=payload)
+    assert operational.status_code == 400
+
+    simulation = client.post("/api/v1/phase2/simulate/sla", json=payload)
+    assert simulation.status_code == 200
+    assert simulation.json()["provenance"]["migration_claim_mode"] == "hypothetical_simulation"
+
+
+def test_phase2_caller_forecast_override_is_isolated_to_simulation() -> None:
+    payload = _optimize_base_payload(method="proposed")
+    payload["vms"][0]["forecast_signal"] = {
+        "predicted_cpu_pct": 90.0,
+        "upper_bound_pct": 95.0,
+        "anomaly_severity": 0.9,
+        "anomaly_flag": True,
+        "anomaly_direction": "surge",
+    }
+
+    operational = client.post("/api/v1/phase2/optimize", json=payload)
+    assert operational.status_code == 400
+
+    simulation = client.post("/api/v1/phase2/simulate/optimize", json=payload)
+    assert simulation.status_code == 200
+    assert "caller_supplied_forecast_signal" in simulation.json()["forecast_and_anomaly_context"]["signal_sources"]
+
+
+def test_phase2_unknown_safe_demand_vm_is_rejected() -> None:
+    payload = _optimize_base_payload(method="proposed")
+    payload.pop("workload_steps", None)
+    migrate_payload = {
+        "step_index": 12,
+        "hosts": _migration_hosts(),
+        "vms": payload["vms"],
+        "migrations": [],
+        "transitions": [],
+        "safe_demands": {"unknown-vm": 1.0},
+    }
+    resp = client.post("/api/v1/phase2/migrate", json=migrate_payload)
+    assert resp.status_code == 400
+
+
+def test_phase2_exception_cleanup_allows_retry(monkeypatch: pytest.MonkeyPatch) -> None:
+    payload = {
+        "step_index": 12,
+        "hosts": _migration_hosts(),
+        "vms": [
+            {
+                "vm_id": "vm-exception",
+                "requested_cpu": 4.0,
+                "requested_memory": 16.0,
+                "current_cpu_utilization": 0.25,
+                "assigned_host_id": "host-0",
+            }
+        ],
+        "migrations": [
+            {
+                "vm_id": "vm-exception",
+                "source_host_id": "host-0",
+                "target_host_id": "host-1",
+            }
+        ],
+        "transitions": [],
+    }
+
+    original_migrate_vm = DataCenterSimulator.migrate_vm
+
+    def _raise_after_exception(
+        self: DataCenterSimulator,
+        vm_id: str,
+        target_host_id: str,
+        reason: str = "consolidation",
+    ) -> bool:
+        raise RuntimeError("forced migration exception")
+
+    monkeypatch.setattr(DataCenterSimulator, "migrate_vm", _raise_after_exception)
+    first = client.post("/api/v1/phase2/migrate", json=payload)
+    assert first.status_code == 200
+    assert first.json()["migration_events"][0]["status"] == "failed"
+    monkeypatch.setattr(DataCenterSimulator, "migrate_vm", original_migrate_vm)
+
+    retry = client.post("/api/v1/phase2/migrate", json={**payload, "step_index": 13})
+    assert retry.status_code == 200
+    assert retry.json()["migration_events"][0]["status"] == "executed"
+
+
+def test_phase2_failed_migration_does_not_update_server_cooldown() -> None:
+    payload = {
+        "step_index": 12,
+        "hosts": _migration_hosts(),
+        "vms": [
+            {
+                "vm_id": "vm-ram",
+                "requested_cpu": 4.0,
+                "requested_memory": 110.0,
+                "current_cpu_utilization": 0.10,
+                "assigned_host_id": "host-0",
+            },
+            {
+                "vm_id": "vm-anchor",
+                "requested_cpu": 16.0,
+                "requested_memory": 96.0,
+                "current_cpu_utilization": 0.50,
+                "assigned_host_id": "host-1",
+            },
+        ],
+        "migrations": [
+            {"vm_id": "vm-ram", "source_host_id": "host-0", "target_host_id": "host-1"}
+        ],
+        "transitions": [],
+    }
+    first = client.post("/api/v1/phase2/migrate", json=payload)
+    assert first.status_code == 200
+    assert first.json()["migration_events"][0]["status"] == "rejected"
+
+    retry = {**payload, "step_index": 13, "last_migrated_step": {}}
+    retry["vms"][0]["requested_memory"] = 16.0
+    retry["vms"][1]["requested_memory"] = 96.0
+    second = client.post("/api/v1/phase2/migrate", json=retry)
+    assert second.status_code == 200
+    event = second.json()["migration_events"][0]
+    assert event["status"] == "executed"
+
+
+def test_phase2_multi_worker_startup_guard(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "phase2_single_worker_confirmed", True)
+    monkeypatch.setattr(settings, "phase2_deployment_profile", "single-worker")
+    monkeypatch.setenv("WEB_CONCURRENCY", "2")
+    with pytest.raises(RuntimeError, match="requires one application worker"):
+        validate_phase2_single_worker_deployment()
+
+
+def test_phase2_multi_worker_override_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "phase2_single_worker_confirmed", True)
+    monkeypatch.setattr(settings, "phase2_deployment_profile", "single-worker")
+    monkeypatch.setenv("PHASE2_SINGLE_WORKER", "true")
+    monkeypatch.setenv("UVICORN_WORKERS", "2")
+    with pytest.raises(RuntimeError, match="requires one application worker"):
+        validate_phase2_single_worker_deployment()
+
+
+def test_phase2_missing_worker_confirmation_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "phase2_single_worker_confirmed", False)
+    monkeypatch.setattr(settings, "phase2_deployment_profile", "unsupported")
+    monkeypatch.delenv("WEB_CONCURRENCY", raising=False)
+    monkeypatch.delenv("UVICORN_WORKERS", raising=False)
+    monkeypatch.delenv("PHASE2_WORKERS", raising=False)
+    monkeypatch.setattr(sys, "argv", ["uvicorn", "backend.app.main:app", "--workers", "1"])
+    with pytest.raises(RuntimeError, match="PHASE2_DEPLOYMENT_PROFILE=single-worker"):
+        validate_phase2_single_worker_deployment()
+
+
+def test_phase2_contradictory_worker_environment_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "phase2_single_worker_confirmed", True)
+    monkeypatch.setattr(settings, "phase2_deployment_profile", "single-worker")
+    monkeypatch.setenv("WEB_CONCURRENCY", "1")
+    monkeypatch.setenv("UVICORN_WORKERS", "2")
+    monkeypatch.delenv("PHASE2_WORKERS", raising=False)
+    with pytest.raises(RuntimeError, match="requires one application worker"):
+        validate_phase2_single_worker_deployment()
+
+
+def test_phase2_powershell_script_propagates_uvicorn_exit_status() -> None:
+    script_path = Path(__file__).resolve().parents[2] / "scripts" / "run_phase2_single_worker.ps1"
+    script_text = script_path.read_text(encoding="utf-8")
+    assert "--workers 1" in script_text
+    assert "$LASTEXITCODE" in script_text
+    assert "exit $uvicornExitCode" in script_text
+
+
+def test_phase2_malformed_worker_environment_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "phase2_single_worker_confirmed", True)
+    monkeypatch.setattr(settings, "phase2_deployment_profile", "single-worker")
+    monkeypatch.setenv("WEB_CONCURRENCY", "not-a-number")
+    monkeypatch.delenv("UVICORN_WORKERS", raising=False)
+    monkeypatch.delenv("PHASE2_WORKERS", raising=False)
+    with pytest.raises(RuntimeError, match="Unable to verify worker count"):
+        validate_phase2_single_worker_deployment()
+
+
+def test_phase2_supported_deployment_profile_passes(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "phase2_single_worker_confirmed", True)
+    monkeypatch.setattr(settings, "phase2_deployment_profile", "single-worker")
+    monkeypatch.delenv("WEB_CONCURRENCY", raising=False)
+    monkeypatch.delenv("UVICORN_WORKERS", raising=False)
+    monkeypatch.delenv("PHASE2_WORKERS", raising=False)
+    monkeypatch.setattr(sys, "argv", ["uvicorn", "backend.app.main:app", "--workers", "1"])
+    validate_phase2_single_worker_deployment()
+
+
+def test_phase2_uvicorn_multi_worker_config_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "phase2_single_worker_confirmed", True)
+    monkeypatch.setattr(settings, "phase2_deployment_profile", "single-worker")
+    monkeypatch.delenv("WEB_CONCURRENCY", raising=False)
+    monkeypatch.delenv("UVICORN_WORKERS", raising=False)
+    monkeypatch.delenv("PHASE2_WORKERS", raising=False)
+    monkeypatch.setattr(sys, "argv", ["uvicorn", "backend.app.main:app", "--workers", "2"])
+    with pytest.raises(RuntimeError, match="requires one application worker"):
+        validate_phase2_single_worker_deployment()
+
+
+def test_phase2_gunicorn_multi_worker_config_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "phase2_single_worker_confirmed", True)
+    monkeypatch.setattr(settings, "phase2_deployment_profile", "single-worker")
+    monkeypatch.delenv("WEB_CONCURRENCY", raising=False)
+    monkeypatch.delenv("UVICORN_WORKERS", raising=False)
+    monkeypatch.delenv("PHASE2_WORKERS", raising=False)
+    monkeypatch.setattr(sys, "argv", ["gunicorn", "-w", "2", "backend.app.main:app"])
+    with pytest.raises(RuntimeError, match="canonical Uvicorn"):
+        validate_phase2_single_worker_deployment()
+
+
+def test_phase2_gunicorn_config_is_not_supported(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "phase2_single_worker_confirmed", True)
+    monkeypatch.setattr(settings, "phase2_deployment_profile", "single-worker")
+    monkeypatch.delenv("WEB_CONCURRENCY", raising=False)
+    monkeypatch.delenv("UVICORN_WORKERS", raising=False)
+    monkeypatch.delenv("PHASE2_WORKERS", raising=False)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["gunicorn", "-c", "gunicorn.conf.py", "backend.app.main:app"],
+    )
+    with pytest.raises(RuntimeError, match="canonical Uvicorn"):
+        validate_phase2_single_worker_deployment()
+
+
+def test_phase2_external_gunicorn_config_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "phase2_single_worker_confirmed", True)
+    monkeypatch.setattr(settings, "phase2_deployment_profile", "single-worker")
+    monkeypatch.delenv("WEB_CONCURRENCY", raising=False)
+    monkeypatch.delenv("UVICORN_WORKERS", raising=False)
+    monkeypatch.delenv("PHASE2_WORKERS", raising=False)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["gunicorn", "-c", "external.conf.py", "backend.app.main:app"],
+    )
+    with pytest.raises(RuntimeError, match="canonical Uvicorn"):
+        validate_phase2_single_worker_deployment()
+
+
+def test_phase2_gunicorn_config_multiple_workers_is_rejected(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.setattr(settings, "phase2_single_worker_confirmed", True)
+    monkeypatch.setattr(settings, "phase2_deployment_profile", "single-worker")
+    monkeypatch.delenv("WEB_CONCURRENCY", raising=False)
+    monkeypatch.delenv("UVICORN_WORKERS", raising=False)
+    monkeypatch.delenv("PHASE2_WORKERS", raising=False)
+
+    config_path = tmp_path / "gunicorn.conf.py"
+    config_path.write_text("workers = 2\n", encoding="utf-8")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["gunicorn", "-c", str(config_path), "backend.app.main:app"],
+    )
+    with pytest.raises(RuntimeError, match="canonical Uvicorn"):
+        validate_phase2_single_worker_deployment()
+
+
+def test_phase2_application_instances_have_independent_deployment_state() -> None:
+    app_a = FastAPI()
+    app_b = FastAPI()
+    install_operational_phase2_middleware(app_a)
+    install_operational_phase2_middleware(app_b)
+    app_a.include_router(phase2_router, prefix="/api/v1")
+    app_b.include_router(phase2_router, prefix="/api/v1")
+
+    mark_operational_phase2_validated(app_a)
+    assert is_operational_phase2_validated(app_a) is True
+    assert is_operational_phase2_validated(app_b) is False
+
+    reset_operational_phase2_validation(app_a)
+    assert is_operational_phase2_validated(app_a) is False
+    assert is_operational_phase2_validated(app_b) is False
+
+
+def test_phase2_validating_app_a_does_not_enable_app_b() -> None:
+    app_a = FastAPI()
+    app_b = FastAPI()
+    install_operational_phase2_middleware(app_a)
+    install_operational_phase2_middleware(app_b)
+    app_a.include_router(phase2_router, prefix="/api/v1")
+    app_b.include_router(phase2_router, prefix="/api/v1")
+
+    mark_operational_phase2_validated(app_a)
+    payload = _optimize_base_payload(method="proposed")
+    assert TestClient(app_a).post("/api/v1/phase2/optimize", json=payload).status_code == 200
+    assert TestClient(app_b).post("/api/v1/phase2/optimize", json=payload).status_code == 503
+
+
+def test_phase2_shutdown_app_a_does_not_disable_app_b() -> None:
+    app_a = FastAPI()
+    app_b = FastAPI()
+    install_operational_phase2_middleware(app_a)
+    install_operational_phase2_middleware(app_b)
+    mark_operational_phase2_validated(app_a)
+    mark_operational_phase2_validated(app_b)
+
+    reset_operational_phase2_validation(app_a)
+    assert is_operational_phase2_validated(app_a) is False
+    assert is_operational_phase2_validated(app_b) is True
+
+
+def test_phase2_shutdown_resets_application_state_repeatedly() -> None:
+    app_cycle = FastAPI()
+    install_operational_phase2_middleware(app_cycle)
+
+    mark_operational_phase2_validated(app_cycle)
+    assert is_operational_phase2_validated(app_cycle) is True
+
+    reset_operational_phase2_validation(app_cycle)
+    assert is_operational_phase2_validated(app_cycle) is False
+
+    mark_operational_phase2_validated(app_cycle)
+    assert is_operational_phase2_validated(app_cycle) is True
+
+    reset_operational_phase2_validation(app_cycle)
+    assert is_operational_phase2_validated(app_cycle) is False
+
+
+def test_phase2_dependency_override_cannot_bypass_application_middleware() -> None:
+    app_override = FastAPI()
+    install_operational_phase2_middleware(app_override)
+    app_override.include_router(phase2_router, prefix="/api/v1")
+
+    app_override.dependency_overrides[get_phase2_service] = lambda: Phase2Service(
+        auto_load=False,
+        use_shared_cache=False,
+    )
+    payload = _optimize_base_payload(method="proposed")
+    response = TestClient(app_override).post("/api/v1/phase2/optimize", json=payload)
+    assert response.status_code == 503
+
+
+def test_phase2_simulation_migration_does_not_mutate_operational_ledgers() -> None:
+    clear_phase2_service_cache()
+    svc = Phase2Service(auto_load=True, strict=True, use_shared_cache=False)
+    app.dependency_overrides[get_phase2_service] = lambda: svc
+
+    before_history = dict(svc._migration_history)
+    before_sla = {
+        context: dict(step_map)
+        for context, step_map in svc._sla_migration_events.items()
+    }
+    before_reservations = dict(svc._migration_reservations)
+
+    payload = {
+        "step_index": 12,
+        "hosts": _migration_hosts(),
+        "vms": [
+            {
+                "vm_id": "vm-sim-only",
+                "requested_cpu": 4.0,
+                "requested_memory": 16.0,
+                "assigned_host_id": "host-0",
+            }
+        ],
+        "migrations": [
+            {
+                "vm_id": "vm-sim-only",
+                "source_host_id": "host-0",
+                "target_host_id": "host-1",
+            }
+        ],
+        "transitions": [],
+    }
+    response = client.post("/api/v1/phase2/simulate/migrate", json=payload)
+    assert response.status_code == 200
+    assert svc._migration_history == before_history
+    assert svc._sla_migration_events == before_sla
+    assert svc._migration_reservations == before_reservations
+
+
+def test_phase2_simulation_sla_does_not_mutate_operational_ledgers() -> None:
+    clear_phase2_service_cache()
+    svc = Phase2Service(auto_load=True, strict=True, use_shared_cache=False)
+    app.dependency_overrides[get_phase2_service] = lambda: svc
+
+    before_history = dict(svc._migration_history)
+    before_sla = {
+        context: dict(step_map)
+        for context, step_map in svc._sla_migration_events.items()
+    }
+
+    payload = {
+        "hypothetical": True,
+        "steps": [
+            {
+                "hosts": _migration_hosts(),
+                "vms": [
+                    {
+                        "vm_id": "vm-hypothetical",
+                        "host_id": "host-0",
+                        "requested_cpu": 4.0,
+                        "realized_cpu_utilization": 0.25,
+                    }
+                ],
+                "migrated_vm_ids": ["vm-hypothetical"],
+            }
+        ],
+        "total_energy_kwh": 1.0,
+    }
+    response = client.post("/api/v1/phase2/simulate/sla", json=payload)
+    assert response.status_code == 200
+    assert svc._migration_history == before_history
+    assert svc._sla_migration_events == before_sla
+
+
+def test_phase2_simulation_optimization_does_not_mutate_operational_ledgers() -> None:
+    clear_phase2_service_cache()
+    svc = Phase2Service(auto_load=True, strict=True, use_shared_cache=False)
+    app.dependency_overrides[get_phase2_service] = lambda: svc
+
+    before_history = dict(svc._migration_history)
+    before_sla = {
+        context: dict(step_map)
+        for context, step_map in svc._sla_migration_events.items()
+    }
+    before_reservations = dict(svc._migration_reservations)
+
+    payload = _optimize_base_payload(method="proposed")
+    response = client.post("/api/v1/phase2/simulate/optimize", json=payload)
+    assert response.status_code == 200
+    assert svc._migration_history == before_history
+    assert svc._sla_migration_events == before_sla
+    assert svc._migration_reservations == before_reservations
+
+
+def test_phase2_operational_endpoints_reject_when_runtime_gate_unvalidated() -> None:
+    reset_operational_phase2_validation(app)
+
+    optimize_payload = _optimize_base_payload(method="proposed")
+    migrate_payload = {
+        "step_index": 12,
+        "hosts": _migration_hosts(),
+        "vms": [
+            {
+                "vm_id": "vm-gate",
+                "requested_cpu": 4.0,
+                "requested_memory": 16.0,
+                "assigned_host_id": "host-0",
+            }
+        ],
+        "migrations": [],
+        "transitions": [],
+    }
+    sla_payload = {
+        "steps": [
+            {
+                "hosts": _migration_hosts(),
+                "vms": [
+                    {
+                        "vm_id": "vm-gate",
+                        "host_id": "host-0",
+                        "requested_cpu": 4.0,
+                        "realized_cpu_utilization": 0.25,
+                    }
+                ],
+            }
+        ],
+        "total_energy_kwh": 1.0,
+    }
+
+    assert client.post("/api/v1/phase2/optimize", json=optimize_payload).status_code == 503
+    assert client.post("/api/v1/phase2/migrate", json=migrate_payload).status_code == 503
+    assert client.post("/api/v1/phase2/sla", json=sla_payload).status_code == 503
+
+
+def test_phase2_simulation_endpoints_work_when_runtime_gate_unvalidated() -> None:
+    reset_operational_phase2_validation(app)
+
+    optimize_payload = _optimize_base_payload(method="proposed")
+    assert client.post(
+        "/api/v1/phase2/simulate/optimize",
+        json=optimize_payload,
+    ).status_code == 200
+
+    migrate_payload = {
+        "step_index": 12,
+        "hosts": _migration_hosts(),
+        "vms": [
+            {
+                "vm_id": "vm-sim",
+                "requested_cpu": 4.0,
+                "requested_memory": 16.0,
+                "assigned_host_id": "host-0",
+            }
+        ],
+        "migrations": [],
+        "transitions": [],
+    }
+    assert client.post(
+        "/api/v1/phase2/simulate/migrate",
+        json=migrate_payload,
+    ).status_code == 200
+
+    sla_payload = {
+        "hypothetical": True,
+        "steps": [
+            {
+                "hosts": _migration_hosts(),
+                "vms": [
+                    {
+                        "vm_id": "vm-sim",
+                        "host_id": "host-0",
+                        "requested_cpu": 4.0,
+                        "realized_cpu_utilization": 0.25,
+                    }
+                ],
+                "migrated_vm_ids": ["vm-sim"],
+            }
+        ],
+        "total_energy_kwh": 1.0,
+    }
+    assert client.post(
+        "/api/v1/phase2/simulate/sla",
+        json=sla_payload,
+    ).status_code == 200
+
+
+def test_phase2_successful_startup_validation_opens_operational_endpoints(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    reset_operational_phase2_validation(app)
+    monkeypatch.setattr(settings, "phase2_deployment_profile", "single-worker")
+    monkeypatch.setattr(settings, "phase2_single_worker_confirmed", True)
+    monkeypatch.setenv("WEB_CONCURRENCY", "1")
+    monkeypatch.setenv("UVICORN_WORKERS", "1")
+    monkeypatch.setenv("PHASE2_WORKERS", "1")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["uvicorn", "backend.app.main:app", "--workers", "1"],
+    )
+
+    asyncio.run(validate_phase2_worker_configuration())
+
+    payload = _optimize_base_payload(method="proposed")
+    assert client.post("/api/v1/phase2/optimize", json=payload).status_code == 200
+
+    migrate_payload = {
+        "step_index": 12,
+        "hosts": _migration_hosts(),
+        "vms": [
+            {
+                "vm_id": "vm-gate",
+                "requested_cpu": 4.0,
+                "requested_memory": 16.0,
+                "assigned_host_id": "host-0",
+            }
+        ],
+        "migrations": [],
+        "transitions": [],
+    }
+    assert client.post("/api/v1/phase2/migrate", json=migrate_payload).status_code == 200
+
+    sla_payload = {
+        "steps": [
+            {
+                "hosts": _migration_hosts(),
+                "vms": [
+                    {
+                        "vm_id": "vm-gate",
+                        "host_id": "host-0",
+                        "requested_cpu": 4.0,
+                        "realized_cpu_utilization": 0.25,
+                    }
+                ],
+            }
+        ],
+        "total_energy_kwh": 1.0,
+    }
+    assert client.post("/api/v1/phase2/sla", json=sla_payload).status_code == 200
+
+
+def test_phase2_failed_startup_validation_keeps_operational_endpoints_closed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    reset_operational_phase2_validation(app)
+    monkeypatch.setattr(settings, "phase2_deployment_profile", "unsupported")
+    monkeypatch.setattr(settings, "phase2_single_worker_confirmed", False)
+    monkeypatch.delenv("WEB_CONCURRENCY", raising=False)
+    monkeypatch.delenv("UVICORN_WORKERS", raising=False)
+    monkeypatch.delenv("PHASE2_WORKERS", raising=False)
+    monkeypatch.setattr(sys, "argv", ["uvicorn", "backend.app.main:app", "--workers", "1"])
+
+    with pytest.raises(RuntimeError):
+        asyncio.run(validate_phase2_worker_configuration())
+
+    payload = _optimize_base_payload(method="proposed")
+    assert client.post("/api/v1/phase2/optimize", json=payload).status_code == 503
+
+    simulation_payload = _optimize_base_payload(method="proposed")
+    assert client.post(
+        "/api/v1/phase2/simulate/optimize",
+        json=simulation_payload,
+    ).status_code == 200
+
+
+def test_phase2_client_cannot_manipulate_validation_state() -> None:
+    reset_operational_phase2_validation(app)
+    payload = _optimize_base_payload(method="proposed")
+
+    response = client.post(
+        "/api/v1/phase2/optimize",
+        json=payload,
+        headers={
+            "X-Phase2-Deployment-Validated": "true",
+            "X-Single-Worker-Confirmed": "true",
+        },
+    )
+    assert response.status_code == 503
 
 
 def test_status_lists_phase2_optimizers_and_phase1_unaffected() -> None:

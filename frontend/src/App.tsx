@@ -1,126 +1,125 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Header } from './components/Header';
-import { InputConsole } from './components/InputConsole';
-import { ResultsPanel } from './components/ResultsPanel';
-import { ResearchArchiveModal } from './components/ResearchArchiveModal';
-import { consolidationApi } from './services/api';
-import {
-  ConsolidationMetadataResponse,
-  ConsolidationRunRequest,
-  ConsolidationRunResponse,
-} from './types/consolidation';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { Activity, AlertTriangle, ChevronRight, Loader2 } from 'lucide-react';
+import { Sidebar, DashboardPage } from './components/Sidebar';
+import { phase2Api } from './services/api';
+import { Phase2Status } from './types/phase2';
+import { ConsolidationComparisonResponse } from './types/comparison';
 
-const INITIAL_MANUAL_VMS = Array.from({ length: 12 }, (_, idx) => {
-  const base = 18 + (idx % 4) * 5;
-  const hist = Array.from({ length: 10 }, (__, step) =>
-    Number((base + Math.sin(step * 0.7 + idx) * 4.5).toFixed(1)),
-  );
-  return {
-    vm_id: `vm-app-${String(idx + 1).padStart(2, '0')}`,
-    vcpu: idx % 3 === 0 ? 16 : 8,
-    ram_gb: idx % 3 === 0 ? 48 : 32,
-    current_cpu_pct: hist[hist.length - 1],
-    current_mem_pct: 55,
-    historical_cpu_pct: hist,
-  };
-});
+type BackendConnectionState = 'loading' | 'ready' | 'unavailable' | 'error';
+
+const Phase1Workspace = lazy(() =>
+  import('./components/Phase1Workspace').then((module) => ({ default: module.Phase1Workspace })),
+);
+const ComparisonSupportView = lazy(() =>
+  import('./components/ComparisonSupportView').then((module) => ({ default: module.ComparisonSupportView })),
+);
+
+const PAGE_TITLES: Record<DashboardPage, { title: string; subtitle: string }> = {
+  overview: { title: 'Dashboard', subtitle: 'A transparent view of the latest simulation results.' },
+  comparison: { title: 'Simulation Setup', subtitle: 'Enter one workload and host configuration for both implementations.' },
+  forecast: { title: 'Workload Forecast', subtitle: 'Forecast results from the latest comparison, when available.' },
+  energy: { title: 'Energy Analytics', subtitle: 'Side-by-side modeled energy and signed differences.' },
+  anomaly: { title: 'Anomaly Detection', subtitle: 'Anomaly analysis is not fabricated when no result is available.' },
+  optimization: { title: 'Server Optimization', subtitle: 'Proposed-method results from the latest comparison.' },
+  migration: { title: 'Migration & SLA', subtitle: 'Migration and overload metrics from the latest comparison.' },
+  history: { title: 'Experiment History', subtitle: 'Read-only research archive and benchmark reference.' },
+  system: { title: 'System Information', subtitle: 'Backend readiness and scientific provenance.' },
+};
 
 export function App() {
-  const [metadata, setMetadata] = useState<ConsolidationMetadataResponse | null>(null);
-  const [config, setConfig] = useState<ConsolidationRunRequest | null>(null);
-  const [result, setResult] = useState<ConsolidationRunResponse | null>(null);
-  const [initError, setInitError] = useState<string | null>(null);
-  const [runError, setRunError] = useState<string | null>(null);
-  const [isRunning, setIsRunning] = useState(false);
-  const [archiveOpen, setArchiveOpen] = useState(false);
-
-  const executeConsolidation = useCallback(async (payload: ConsolidationRunRequest) => {
-    setIsRunning(true);
-    setRunError(null);
-    try {
-      const res = await consolidationApi.runConsolidation(payload);
-      setResult(res);
-    } catch (err) {
-      setRunError(err instanceof Error ? err.message : 'Consolidation failed');
-    } finally {
-      setIsRunning(false);
-    }
+  const [activePage, setActivePage] = useState<DashboardPage>('overview');
+  const [sidebarCompact, setSidebarCompact] = useState(false);
+  const [backendStatus, setBackendStatus] = useState<Phase2Status | null>(null);
+  const [backendConnectionState, setBackendConnectionState] =
+    useState<BackendConnectionState>('loading');
+  const [backendStatusError, setBackendStatusError] = useState<string | null>(null);
+  const [latestComparison, setLatestComparison] = useState<ConsolidationComparisonResponse | null>(null);
+  const [comparisonWorkspaceLoaded, setComparisonWorkspaceLoaded] = useState(false);
+  const pageMeta = PAGE_TITLES[activePage];
+  const handleComparisonChange = useCallback((comparison: ConsolidationComparisonResponse | null) => {
+    setLatestComparison(comparison);
   }, []);
+  const openComparison = () => {
+    setComparisonWorkspaceLoaded(true);
+    setActivePage('comparison');
+  };
+  const handleNavigation = (page: DashboardPage) => {
+    if (page === 'comparison') setComparisonWorkspaceLoaded(true);
+    setActivePage(page);
+  };
 
   useEffect(() => {
-    consolidationApi
-      .getMetadata()
-      .then((meta) => {
-        setMetadata(meta);
-        const initialRequest: ConsolidationRunRequest = {
-          num_servers: meta.defaults.num_servers,
-          cpu_cores_per_server: meta.defaults.cpu_cores_per_server,
-          ram_gb_per_server: meta.defaults.ram_gb_per_server,
-          specpower_profile_id: meta.defaults.specpower_profile_id,
-          p_idle_watts: meta.defaults.p_idle_watts,
-          p_max_watts: meta.defaults.p_max_watts,
-          workload_mode: 'manual',
-          vms: INITIAL_MANUAL_VMS,
-          azure_partition_file: meta.azure_2019_partitions[0] ?? null,
-          azure_vm_count: 12,
-          horizon_steps: meta.defaults.horizon_steps,
-          simulation_steps: meta.defaults.simulation_steps,
-          time_step_seconds: meta.defaults.time_step_seconds,
-          max_cpu_utilization: meta.defaults.max_cpu_utilization,
-          max_memory_utilization: meta.defaults.max_memory_utilization,
-          p90_safety_margin_pct: meta.defaults.p90_safety_margin_pct,
-          sla_max_violation_pct: meta.defaults.sla_max_violation_pct,
-          allow_migration: meta.defaults.allow_migration,
-          max_migrations_per_step: meta.defaults.max_migrations_per_step,
-          shutdown_empty_servers: meta.defaults.shutdown_empty_servers,
-        };
-        setConfig(initialRequest);
-        executeConsolidation(initialRequest);
+    let mounted = true;
+    phase2Api
+      .getStatus()
+      .then((status) => {
+        if (!mounted) return;
+        setBackendStatus(status);
+        setBackendConnectionState(status.status === 'ready' ? 'ready' : 'unavailable');
       })
-      .catch((err) => {
-        setInitError(err instanceof Error ? err.message : 'Failed to connect to consolidation backend');
+      .catch((error: unknown) => {
+        if (!mounted) return;
+        setBackendStatusError(error instanceof Error ? error.message : 'Backend status request failed');
+        setBackendConnectionState('error');
       });
-  }, [executeConsolidation]);
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   return (
-    <div className="consolidation-shell">
-      <Header
-        hasResult={result !== null}
-        isRunning={isRunning}
-        aiModelUsed={result ? result.prediction.ai_model_used : null}
-        onOpenArchive={() => setArchiveOpen(true)}
+    <div className={`app-shell ${sidebarCompact ? 'sidebar-compact' : ''}`}>
+      <Sidebar
+        active={activePage}
+        onChange={handleNavigation}
+        compact={sidebarCompact}
+        onToggle={() => setSidebarCompact((value) => !value)}
       />
-
-      <main className="consolidation-main">
-        {initError && (
-          <div className="diagnostic-banner error">
-            <strong>Backend Initialization Error:</strong> {initError}
-          </div>
-        )}
-
-        {!metadata || !config ? (
-          !initError && (
-            <div className="panel-card" style={{ textAlign: 'center', padding: 40, color: '#94a3b8' }}>
-              Loading SPECpower profiles, Azure trace index, and trained XGBoost models...
+      <main className="app-main">
+        <header className="workspace-header">
+            <div>
+              <div className="workspace-breadcrumb">
+                <span>AI-Based Energy-Efficient Data Center Management</span>
+                <ChevronRight size={13} />
+                <span>{pageMeta.title}</span>
+              </div>
+              <h1>{pageMeta.title}</h1>
+              <p>{pageMeta.subtitle}</p>
             </div>
-          )
-        ) : (
-          <>
-            <InputConsole
-              metadata={metadata}
-              config={config}
-              onChange={setConfig}
-              onRun={() => executeConsolidation(config)}
-              isRunning={isRunning}
-              errorMessage={runError}
+            <div className={`workspace-live ${backendConnectionState}`} role="status" aria-live="polite">
+              {backendConnectionState === 'loading' ? (
+                <Loader2 size={14} className="spin" />
+              ) : backendConnectionState === 'ready' ? (
+                <Activity size={14} />
+              ) : (
+                <AlertTriangle size={14} />
+              )}
+              <span>
+                {backendConnectionState === 'loading' && 'Checking backend…'}
+                {backendConnectionState === 'ready' && 'Backend ready'}
+                {backendConnectionState === 'unavailable' && 'Backend reachable; models unavailable'}
+                {backendConnectionState === 'error' && 'Backend connection error'}
+              </span>
+            </div>
+        </header>
+        <Suspense fallback={<div className="phase2-loading">Loading dashboard workspace…</div>}>
+          {comparisonWorkspaceLoaded && (
+            <div className="comparison-workspace-slot" hidden={activePage !== 'comparison'}>
+              <Phase1Workspace onComparisonChange={handleComparisonChange} />
+            </div>
+          )}
+          {activePage !== 'comparison' && (
+            <ComparisonSupportView
+              page={activePage}
+              comparison={latestComparison}
+              status={backendStatus}
+              statusLoading={backendConnectionState === 'loading'}
+              statusError={backendStatusError}
+              onRunComparison={openComparison}
             />
-
-            {result && <ResultsPanel result={result} />}
-          </>
-        )}
+          )}
+        </Suspense>
       </main>
-
-      <ResearchArchiveModal open={archiveOpen} onClose={() => setArchiveOpen(false)} />
     </div>
   );
 }

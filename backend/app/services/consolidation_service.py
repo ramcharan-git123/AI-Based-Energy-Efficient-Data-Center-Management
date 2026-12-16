@@ -69,6 +69,10 @@ class ConsolidationService:
         )
 
     def run(self, req: ConsolidationRunRequest) -> dict[str, Any]:
+        return self.engine.run_consolidation(self.to_config(req))
+
+    @staticmethod
+    def to_config(req: ConsolidationRunRequest) -> ConsolidationConfig:
         vm_specs = [
             VMWorkloadSpec(
                 vm_id=v.vm_id,
@@ -80,7 +84,7 @@ class ConsolidationService:
             )
             for v in req.vms
         ]
-        cfg = ConsolidationConfig(
+        return ConsolidationConfig(
             num_servers=req.num_servers,
             cpu_cores_per_server=req.cpu_cores_per_server,
             ram_gb_per_server=req.ram_gb_per_server,
@@ -102,4 +106,3 @@ class ConsolidationService:
             max_migrations_per_step=req.max_migrations_per_step,
             shutdown_empty_servers=req.shutdown_empty_servers,
         )
-        return self.engine.run_consolidation(cfg)

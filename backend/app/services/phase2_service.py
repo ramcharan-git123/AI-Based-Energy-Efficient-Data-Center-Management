@@ -8,6 +8,7 @@ without duplicating ML/optimization logic or silently falling back to Phase 1 mo
 from __future__ import annotations
 
 import math
+import secrets
 import threading
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -136,6 +137,10 @@ class Phase2Service:
         self._anomaly_detector: IsolationForestDetector | None = None
         self._anomaly_metadata: dict[str, Any] | None = None
         self._anomaly_error: str | None = None
+        self._migration_history_lock = threading.RLock()
+        self._migration_history: dict[tuple, dict[str, int]] = {}
+        self._sla_migration_events: dict[tuple, dict[int, set[str]]] = {}
+        self._migration_reservations: dict[tuple, tuple[str, int]] = {}
         self.disk_loads_performed: int = 0
         self.cache_hits: int = 0
         self.anomaly_fits_performed: int = 0
@@ -795,6 +800,139 @@ class Phase2Service:
             "anomaly_error": anomaly_err,
         }
 
+    def get_server_migration_history(self, cluster_context: tuple) -> dict[str, int]:
+        """Return a copy of process-local successful-migration history."""
+        with self._migration_history_lock:
+            return dict(self._migration_history.get(cluster_context, {}))
+
+    def reserve_migrations(
+        self,
+        cluster_context: tuple,
+        vm_ids: list[str],
+        step_index: int,
+        cooldown_steps: int,
+        emergency_vm_ids: set[str] | None = None,
+        simulation_history: dict[str, int] | None = None,
+    ) -> tuple[dict[str, str], dict[str, str]]:
+        """Atomically reserve each unique VM before migration execution."""
+        emergency_vm_ids = emergency_vm_ids or set()
+        acquired: dict[str, str] = {}
+        rejected: dict[str, str] = {}
+
+        with self._migration_history_lock:
+            history = dict(self._migration_history.get(cluster_context, {}))
+            if simulation_history:
+                for vm_id, migrated_step in simulation_history.items():
+                    history[vm_id] = max(history.get(vm_id, -999), int(migrated_step))
+
+            for vm_id in sorted(set(vm_ids)):
+                reservation_key = (cluster_context, vm_id)
+                if reservation_key in self._migration_reservations:
+                    rejected[vm_id] = "reservation_active"
+                    continue
+                last_step = history.get(vm_id)
+                if (
+                    vm_id not in emergency_vm_ids
+                    and cooldown_steps > 0
+                    and last_step is not None
+                    and (int(step_index) - int(last_step)) <= cooldown_steps
+                ):
+                    rejected[vm_id] = "cooldown_active"
+                    continue
+                token = secrets.token_urlsafe(32)
+                self._migration_reservations[reservation_key] = (
+                    token,
+                    int(step_index),
+                )
+                acquired[vm_id] = token
+
+        return acquired, rejected
+
+    def commit_successful_migrations(
+        self,
+        cluster_context: tuple,
+        step_index: int,
+        executed_vm_ids: list[str],
+        reservation_tokens: dict[str, str],
+    ) -> None:
+        """Atomically release reservations and record only confirmed successful migrations."""
+        unique_vm_ids = sorted(set(str(vm_id) for vm_id in executed_vm_ids))
+        with self._migration_history_lock:
+            committed_vm_ids: set[str] = set()
+            for vm_id in unique_vm_ids:
+                reservation_key = (cluster_context, vm_id)
+                reservation = self._migration_reservations.get(reservation_key)
+                token = reservation_tokens.get(vm_id)
+                if reservation is None or token is None or reservation[0] != token:
+                    continue
+                self._migration_reservations.pop(reservation_key, None)
+                committed_vm_ids.add(vm_id)
+
+            history = self._migration_history.setdefault(cluster_context, {})
+            for vm_id in committed_vm_ids:
+                history[vm_id] = int(step_index)
+
+            verified_steps = self._sla_migration_events.setdefault(cluster_context, {})
+            verified_steps.setdefault(int(step_index), set()).update(committed_vm_ids)
+
+    def release_migration_reservations(
+        self,
+        cluster_context: tuple,
+        reservation_tokens: dict[str, str],
+    ) -> None:
+        """Release reservations after rejection, failure, or exception."""
+        with self._migration_history_lock:
+            for vm_id, token in reservation_tokens.items():
+                reservation_key = (cluster_context, str(vm_id))
+                reservation = self._migration_reservations.get(reservation_key)
+                if reservation is not None and reservation[0] == token:
+                    self._migration_reservations.pop(reservation_key, None)
+
+    def record_successful_migrations(
+        self,
+        cluster_context: tuple,
+        step_index: int,
+        executed_vm_ids: list[str],
+        reservation_tokens: dict[str, str],
+    ) -> None:
+        """Record only successful migrations for cooldown and SLA provenance."""
+        self.commit_successful_migrations(
+            cluster_context,
+            step_index,
+            executed_vm_ids,
+            reservation_tokens,
+        )
+
+    def verify_sla_migration_claim(
+        self,
+        cluster_context: tuple,
+        step_index: int,
+        migrated_vm_ids: list[str],
+    ) -> None:
+        """Require standalone SLA claims to match recorded successful migration events."""
+        if not migrated_vm_ids:
+            return
+        with self._migration_history_lock:
+            verified = set(
+                self._sla_migration_events.get(cluster_context, {}).get(int(step_index), set())
+            )
+        unverified = sorted(set(migrated_vm_ids) - verified)
+        if unverified:
+            from backend.app.core.exceptions import ConfigurationError
+
+            raise ConfigurationError(
+                "SLA migrated_vm_ids contains migration claims not verified by successful "
+                f"server migration events: {unverified}.",
+                details={"step_index": step_index, "unverified_vm_ids": unverified},
+            )
+
+    def clear_migration_state(self) -> None:
+        """Clear process-local migration and SLA provenance state."""
+        with self._migration_history_lock:
+            self._migration_history.clear()
+            self._sla_migration_events.clear()
+            self._migration_reservations.clear()
+
     def run_optimization(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Run Phase 2 optimization over existing Task 8-10 algorithms and Task 9 safety guards."""
         from backend.app.services.phase2_operations import run_phase2_optimization
@@ -805,13 +943,13 @@ class Phase2Service:
         """Execute proposed VM migrations & host lifecycle transitions through Task 9 safety guards."""
         from backend.app.services.phase2_operations import execute_phase2_safe_migration
 
-        return execute_phase2_safe_migration(payload=payload)
+        return execute_phase2_safe_migration(service=self, payload=payload)
 
     def evaluate_sla_metrics(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Evaluate realized host/VM workload steps through Task 10A.2 SLAMetricsTracker."""
         from backend.app.services.phase2_operations import evaluate_phase2_sla_metrics
 
-        return evaluate_phase2_sla_metrics(payload=payload)
+        return evaluate_phase2_sla_metrics(service=self, payload=payload)
 
 
 _DEFAULT_SERVICE_LOCK = threading.Lock()

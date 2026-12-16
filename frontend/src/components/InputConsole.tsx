@@ -175,10 +175,10 @@ export const InputConsole: React.FC<InputConsoleProps> = ({
       <div className="panel-header-row">
         <div>
           <h2 className="panel-title" style={{ margin: 0 }}>
-            <Sparkles size={18} style={{ color: '#38bdf8' }} />
+            <Sparkles size={18} style={{ color: '#4388dc' }} />
             <span>Workload Input, Hardware Sizing &amp; Optimization Constraints</span>
           </h2>
-          <p style={{ margin: '4px 0 0', fontSize: 12, color: '#94a3b8' }}>
+          <p style={{ margin: '4px 0 0', fontSize: 12, color: '#737373' }}>
             Configure your physical cluster, enter incoming VM demands or stream real Azure 2019 telemetry, and calculate minimum required active servers.
           </p>
         </div>
@@ -190,7 +190,7 @@ export const InputConsole: React.FC<InputConsoleProps> = ({
           disabled={isRunning}
         >
           <Play size={16} />
-          <span>{isRunning ? 'RUNNING CONSOLIDATION...' : 'RUN OPTIMIZATION'}</span>
+          <span>{isRunning ? 'SIMULATION RUNNING…' : 'Start Simulation'}</span>
         </button>
       </div>
 
@@ -302,7 +302,7 @@ export const InputConsole: React.FC<InputConsoleProps> = ({
             </label>
           </div>
 
-          <div style={{ fontSize: 11, color: '#94a3b8' }}>
+          <div style={{ fontSize: 11, color: '#737373' }}>
             Cluster Total: <strong>{config.num_servers * config.cpu_cores_per_server}</strong> physical cores &amp;{' '}
             <strong>{config.num_servers * config.ram_gb_per_server} GB</strong> RAM
           </div>
@@ -423,7 +423,7 @@ export const InputConsole: React.FC<InputConsoleProps> = ({
                 checked={config.allow_migration}
                 onChange={(e) => onChange({ ...config, allow_migration: e.target.checked })}
               />
-              <span>Allow Live VM Migration</span>
+              <span>Allow simulated VM migration</span>
             </label>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12, cursor: 'pointer' }}>
               <input
@@ -431,7 +431,7 @@ export const InputConsole: React.FC<InputConsoleProps> = ({
                 checked={config.shutdown_empty_servers}
                 onChange={(e) => onChange({ ...config, shutdown_empty_servers: e.target.checked })}
               />
-              <span>Switch Unneeded Servers OFF (0.0 W)</span>
+              <span>Simulate unused-host power-down (0.0 W modeled)</span>
             </label>
           </div>
         </div>
@@ -494,7 +494,7 @@ export const InputConsole: React.FC<InputConsoleProps> = ({
                 </button>
               </div>
 
-              <div style={{ fontSize: 12, color: manualHasFullHistory ? '#34d399' : '#fbbf24' }}>
+              <div style={{ fontSize: 12, color: manualHasFullHistory ? '#16865b' : '#e9b949' }}>
                 VMs: <strong>{config.vms.length}</strong> | vCPUs: <strong>{totalManualVcpu}</strong> | RAM: <strong>{totalManualRam} GB</strong> | Mode:{' '}
                 <strong>
                   {manualHasFullHistory
@@ -645,8 +645,8 @@ export const InputConsole: React.FC<InputConsoleProps> = ({
             {previewError && <div className="diagnostic-banner error">{previewError}</div>}
 
             {preview && (
-              <div style={{ fontSize: 12, color: '#cbd5e1' }}>
-                <div style={{ marginBottom: 6, color: '#38bdf8' }}>
+              <div style={{ fontSize: 12, color: '#737373' }}>
+                <div style={{ marginBottom: 6, color: '#4388dc' }}>
                   Loaded <strong>{preview.vm_count}</strong> Azure 2019 VMs from <code>{preview.partition_file}</code> ({preview.min_steps_observed}–{preview.max_steps_observed} readings each; VM sizing via {preview.shape_source}).
                 </div>
                 <div className="vm-chip-wrap">

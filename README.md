@@ -160,6 +160,36 @@ Navigate to:
 .\.venv\Scripts\ruff check .
 ```
 
+### 4. Phase 2 Operational Worker Restriction
+Phase 2 migration cooldown and SLA provenance ledgers are process-local. Run the
+operational API only through the canonical supported Uvicorn startup:
+
+```powershell
+.\scripts\run_phase2_single_worker.ps1
+```
+
+Gunicorn and external Gunicorn configuration files are not a supported
+deployment method for operational migration APIs. Environment variables are
+configuration declarations, not proof of actual worker topology. External
+supervisors must enforce exactly one application worker.
+
+Operational Phase 2 `/optimize`, `/migrate`, and `/sla` endpoints remain
+disabled until the server startup validation completes successfully. The
+`/simulate/optimize`, `/simulate/migrate`, and `/simulate/sla` routes remain
+independently available and do not activate operational deployment validation.
+
+Runtime deployment validation is stored on each FastAPI application instance.
+Repeated startup/shutdown cycles reset that application's operational gate
+without affecting another application instance. Simulation migration and
+optimization do not update operational migration history, cooldown state, or SLA
+provenance.
+
+`PHASE2_CLUSTER_ID` identifies the server-owned single-user cluster context.
+It is deployment configuration, not a caller-authenticated tenant identity.
+Authentication, durable cluster IDs, shared ledger storage, and distributed
+locking are required in a later persistence milestone before multi-tenant or
+multi-worker production deployment.
+
 ### 4. Execute Module 8 Advanced Experiments Runner
 Re-run all 6 scientific experiment suites (Workload Regimes, Horizon Robustness, Cluster Sizing, Weight Sensitivity, $P_{90}$ Headroom, and Multi-Seed Robustness):
 ```powershell

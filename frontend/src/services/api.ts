@@ -5,10 +5,31 @@ import {
   ConsolidationRunResponse,
 } from '../types/consolidation';
 import { DashboardSummaryResponse, OptimizationResponse } from '../types/dashboard';
+import {
+  Phase2AnomalyRequest,
+  Phase2AnomalyResponse,
+  Phase2FeatureVector,
+  Phase2ForecastResponse,
+  Phase2MigrationRequest,
+  Phase2MigrationResponse,
+  Phase2OptimizeRequest,
+  Phase2OptimizeResponse,
+  Phase2SLARequest,
+  Phase2SLAResponse,
+  Phase2Status,
+} from '../types/phase2';
+import {
+  ConsolidationComparisonRequest,
+  ConsolidationComparisonResponse,
+} from '../types/comparison';
 
-async function requestJson<T>(url: string, options?: RequestInit): Promise<T> {
+async function requestJson<T>(
+  url: string,
+  options?: RequestInit,
+  acceptedErrorStatuses: number[] = [],
+): Promise<T> {
   const res = await fetch(url, options);
-  if (!res.ok) {
+  if (!res.ok && !acceptedErrorStatuses.includes(res.status)) {
     let message = `${res.status} ${res.statusText}`;
     try {
       const payload = await res.json();
@@ -54,9 +75,58 @@ export const consolidationApi = {
     }),
 };
 
+export const comparisonApi = {
+  run: (payload: ConsolidationComparisonRequest): Promise<ConsolidationComparisonResponse> =>
+    requestJson<ConsolidationComparisonResponse>('/api/v1/comparison/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+};
+
 export const archiveApi = {
   getSummary: (): Promise<DashboardSummaryResponse> =>
     requestJson<DashboardSummaryResponse>('/api/v1/dashboard/summary'),
   getOptimization: (): Promise<OptimizationResponse> =>
     requestJson<OptimizationResponse>('/api/v1/dashboard/optimization'),
+};
+
+async function phase2Post<T>(path: string, payload: unknown): Promise<T> {
+  return requestJson<T>(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export const phase2Api = {
+  getStatus: (): Promise<Phase2Status> =>
+    requestJson<Phase2Status>('/api/v1/phase2/status', undefined, [503]),
+
+  forecast: (horizonSteps: number, features: Phase2FeatureVector): Promise<Phase2ForecastResponse> =>
+    phase2Post<Phase2ForecastResponse>('/api/v1/phase2/forecast', {
+      horizon_steps: horizonSteps,
+      features,
+    }),
+
+  anomaly: (payload: Phase2AnomalyRequest): Promise<Phase2AnomalyResponse> =>
+    phase2Post<Phase2AnomalyResponse>('/api/v1/phase2/anomaly', payload),
+
+  simulateOptimize: (payload: Phase2OptimizeRequest): Promise<Phase2OptimizeResponse> =>
+    phase2Post<Phase2OptimizeResponse>('/api/v1/phase2/simulate/optimize', payload),
+
+  operationalOptimize: (payload: Phase2OptimizeRequest): Promise<Phase2OptimizeResponse> =>
+    phase2Post<Phase2OptimizeResponse>('/api/v1/phase2/optimize', payload),
+
+  simulateMigrate: (payload: Phase2MigrationRequest): Promise<Phase2MigrationResponse> =>
+    phase2Post<Phase2MigrationResponse>('/api/v1/phase2/simulate/migrate', payload),
+
+  operationalMigrate: (payload: Phase2MigrationRequest): Promise<Phase2MigrationResponse> =>
+    phase2Post<Phase2MigrationResponse>('/api/v1/phase2/migrate', payload),
+
+  simulateSLA: (payload: Phase2SLARequest): Promise<Phase2SLAResponse> =>
+    phase2Post<Phase2SLAResponse>('/api/v1/phase2/simulate/sla', payload),
+
+  operationalSLA: (payload: Phase2SLARequest): Promise<Phase2SLAResponse> =>
+    phase2Post<Phase2SLAResponse>('/api/v1/phase2/sla', payload),
 };

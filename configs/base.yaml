@@ -2,6 +2,9 @@
 environment: "development"
 debug: true
 random_seed: 42
+phase2_cluster_id: "single-user-default"
+phase2_single_worker_confirmed: false
+phase2_deployment_profile: "unsupported"
 
 dataset:
   # Path is configurable via environment variable DATASET_DIR

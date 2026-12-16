@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { archiveApi } from '../services/api';
 import { DashboardSummaryResponse, OptimizationResponse } from '../types/dashboard';
+import { toProductLanguage } from '../utils/productLanguage';
 
 interface ResearchArchiveModalProps {
   open: boolean;
@@ -31,9 +32,9 @@ export const ResearchArchiveModal: React.FC<ResearchArchiveModalProps> = ({ open
         <div className="panel-header-row">
           <div>
             <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>
-              Phase 1 Research &amp; Benchmark Archives
+              Research &amp; Benchmark Archives
             </h2>
-            <p style={{ margin: '4px 0 0', fontSize: 12, color: '#94a3b8' }}>
+            <p style={{ margin: '4px 0 0', fontSize: 12, color: '#737373' }}>
               Read-only reference metrics from Modules 1–9 preserved alongside the operational consolidation system.
             </p>
           </div>
@@ -43,11 +44,11 @@ export const ResearchArchiveModal: React.FC<ResearchArchiveModalProps> = ({ open
           </button>
         </div>
 
-        {error && <div className="diagnostic-banner error">{error}</div>}
+        {error && <div className="diagnostic-banner error">{toProductLanguage(error)}</div>}
 
         {!summary && !error && (
-          <div style={{ padding: 24, textAlign: 'center', color: '#94a3b8' }}>
-            Loading Phase 1 research artifacts...
+          <div style={{ padding: 24, textAlign: 'center', color: '#737373' }}>
+            Loading research artifacts...
           </div>
         )}
 
@@ -55,20 +56,20 @@ export const ResearchArchiveModal: React.FC<ResearchArchiveModalProps> = ({ open
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div className="fields-3col">
               <div className="form-subbox">
-                <div className="form-subbox-title">Phase 1 Forecasting Model</div>
+                <div className="form-subbox-title">Forecasting Model</div>
                 <div style={{ fontSize: 16, fontWeight: 800 }}>
-                  {summary.forecasting_model}
+                  {toProductLanguage(summary.forecasting_model)}
                 </div>
-                <div style={{ fontSize: 12, color: '#94a3b8' }}>
+                <div style={{ fontSize: 12, color: '#737373' }}>
                   Horizons: {summary.forecasting_horizons_minutes.join(', ')} min ({summary.total_steps} steps)
                 </div>
               </div>
               <div className="form-subbox">
-                <div className="form-subbox-title">Phase 1 Energy Saved</div>
-                <div style={{ fontSize: 18, fontWeight: 800, color: '#34d399' }}>
+                <div className="form-subbox-title">Historical Energy Saved</div>
+                <div style={{ fontSize: 18, fontWeight: 800, color: '#16865b' }}>
                   {summary.energy_reduction_pct}%
                 </div>
-                <div style={{ fontSize: 12, color: '#94a3b8' }}>
+                <div style={{ fontSize: 12, color: '#737373' }}>
                   {summary.simulated_energy_kwh} vs {summary.baseline_energy_kwh} kWh (SLA Violations: {summary.sla_violation_count})
                 </div>
               </div>
@@ -77,7 +78,7 @@ export const ResearchArchiveModal: React.FC<ResearchArchiveModalProps> = ({ open
                 <div style={{ fontSize: 14, fontWeight: 700 }}>
                   {summary.cluster_hardware}
                 </div>
-                <div style={{ fontSize: 12, color: '#94a3b8' }}>
+                <div style={{ fontSize: 12, color: '#737373' }}>
                   Avg Active: {summary.active_hosts_mean} / {summary.total_hosts} hosts
                 </div>
               </div>
@@ -85,7 +86,7 @@ export const ResearchArchiveModal: React.FC<ResearchArchiveModalProps> = ({ open
 
             {optimization && (
               <div>
-                <h3 style={{ fontSize: 13, margin: '4px 0 8px', color: '#cbd5e1' }}>
+                <h3 style={{ fontSize: 13, margin: '4px 0 8px', color: '#222222' }}>
                   Historical 5-Algorithm Benchmark Matrix
                 </h3>
                 <div style={{ overflowX: 'auto' }}>

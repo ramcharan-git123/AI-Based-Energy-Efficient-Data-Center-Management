@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from backend.app.core.config import settings
 from backend.app.core.exceptions import (
     CapacityExceededError,
     ConfigurationError,
@@ -37,6 +38,8 @@ from optimization.algorithms.uncertainty_anomaly import (
 )
 from optimization.metrics.sla_metrics import PDMAssumptions, SLAMetricsTracker
 from optimization.migration import HostLifecycleManager, SafeMigrationManager
+from optimization.migration.manager import EMERGENCY_MIGRATION_REASONS
+from optimization.migration.models import MigrationEvent
 from optimization.models import (
     HostTransitionAction,
     MigrationAction,
@@ -220,7 +223,7 @@ def _place_initial_vms(
             requested_cpu=float(spec["requested_cpu"]),
             requested_memory=float(spec["requested_memory"]),
             current_cpu_utilization=float(spec.get("current_cpu_utilization", 0.25)),
-            current_memory_utilization=1.0,
+            current_memory_utilization=float(spec.get("current_memory_utilization", 1.0)),
         )
 
         target_hid = spec.get("assigned_host_id")
@@ -265,7 +268,6 @@ def _place_initial_vms(
                         "active_hosts": len(active_host_ids),
                     },
                 )
-
         vms[vm_id] = vm
 
     expected_ids = set(vms.keys())
@@ -277,6 +279,40 @@ def _place_initial_vms(
         expected_total_memory_requested=expected_ram,
     )
     return vms
+
+
+def _cluster_context_key(host_specs: list[dict[str, Any]]) -> tuple:
+    """Build a process-local, deterministic context key for migration state."""
+    topology = tuple(
+        sorted(
+            (
+                str(raw["host_id"]),
+                float(raw["cpu_capacity_cores"]),
+                float(raw["ram_capacity_gb"]),
+                float(raw.get("cpu_overcommit_ratio", 1.5)),
+            )
+            for raw in host_specs
+        )
+    )
+    return (str(settings.phase2_cluster_id), topology)
+
+
+def _cluster_context_key_from_cluster(cluster: DataCenterCluster) -> tuple:
+    """Build the same stable context key from an already constructed cluster."""
+    return (
+        str(settings.phase2_cluster_id),
+        tuple(
+            sorted(
+                (
+                    host.host_id,
+                    float(host.cpu_capacity),
+                    float(host.memory_capacity),
+                    float(host.cpu_overcommit_ratio),
+                )
+                for host in cluster.hosts.values()
+            )
+        ),
+    )
 
 
 def _serialize_cluster_state(
@@ -384,6 +420,7 @@ def _build_vm_prediction_context(
     vms: dict[str, VirtualMachine],
     step_index: int,
     use_live_phase2_signals: bool,
+    include_signal_details: bool = False,
 ) -> tuple[dict[str, Any], dict[str, bool], dict[str, Any]]:
     """Build workload_context using Phase 2 forecast/anomaly models, caller overrides, or fallback."""
     mh_primary: dict[int, dict[str, UnifiedPredictionRecord]] = {1: {}, 3: {}, 6: {}}
@@ -395,6 +432,8 @@ def _build_vm_prediction_context(
     caller_override_count = 0
     fallback_count = 0
     anomaly_detector_note: str | None = None
+    forecast_details: list[dict[str, Any]] = []
+    anomaly_details: list[dict[str, Any]] = []
 
     for spec in vm_inputs:
         vid = str(spec["vm_id"])
@@ -416,6 +455,19 @@ def _build_vm_prediction_context(
             aflag = bool(override.get("anomaly_flag", False))
             adir = str(override.get("anomaly_direction", "normal"))
             anom_flags[vid] = aflag
+            if include_signal_details:
+                anomaly_details.append(
+                    {
+                        "vm_id": vid,
+                        "status": "available",
+                        "anomaly_score": None,
+                        "anomaly_severity": sev,
+                        "is_anomaly": aflag,
+                        "direction": adir,
+                        "score_semantics": "caller_supplied_override",
+                        "is_probability": False,
+                    }
+                )
 
             for h in (1, 3, 6):
                 rec = UnifiedPredictionRecord(
@@ -441,6 +493,20 @@ def _build_vm_prediction_context(
                 )
                 mh_primary[h][vid] = rec
                 mh_cqr[h][vid] = rec
+                if include_signal_details:
+                    forecast_details.append(
+                        {
+                            "vm_id": vid,
+                            "status": "available",
+                            "horizon_steps": h,
+                            "horizon_minutes": h * 5,
+                            "point_forecast_cpu_pct": pred_u,
+                            "lower_cpu_pct": lo_u,
+                            "upper_cpu_pct": hi_u,
+                            "nominal_coverage": 0.90,
+                            "selected_model": "caller_override",
+                        }
+                    )
         elif use_live_phase2_signals and features is not None:
             live_fc_count += 1
             anom_sev = 0.0
@@ -455,8 +521,31 @@ def _build_vm_prediction_context(
                 anom_dir = str(anom_res["direction"])
                 if anom_res["anomaly_score"] is not None:
                     iforest_score = float(anom_res["anomaly_score"])
+                if include_signal_details:
+                    anomaly_details.append(
+                        {
+                            "vm_id": vid,
+                            "status": "available",
+                            "anomaly_score": anom_res["anomaly_score"],
+                            "anomaly_severity": anom_sev,
+                            "threshold": anom_res.get("threshold"),
+                            "is_anomaly": anom_flag,
+                            "direction": anom_dir,
+                            "score_semantics": anom_res["score_semantics"],
+                            "is_probability": anom_res["is_probability"],
+                            "score_explanation": anom_res["score_explanation"],
+                        }
+                    )
             except Exception as exc:
                 anomaly_detector_note = f"Anomaly detector unavailable during optimize call: {exc}"
+                if include_signal_details:
+                    anomaly_details.append(
+                        {
+                            "vm_id": vid,
+                            "status": "unavailable",
+                            "reason": anomaly_detector_note,
+                        }
+                    )
             anom_flags[vid] = anom_flag
 
             for h in (1, 3, 6):
@@ -506,9 +595,49 @@ def _build_vm_prediction_context(
                     anomaly_flag=anom_flag,
                     anomaly_direction=anom_dir,
                 )
+                if include_signal_details:
+                    forecast_details.append(
+                        {
+                            "vm_id": vid,
+                            "status": "available",
+                            "horizon_steps": h,
+                            "horizon_minutes": h * 5,
+                            "point_forecast_cpu_pct": float(fc["point_forecast_cpu_pct"]),
+                            "selected_model": sel_name,
+                            "intervals": {
+                                name: {
+                                    "method": interval["method"],
+                                    "nominal_coverage": float(interval["nominal_coverage"]),
+                                    "point_cpu_pct": float(interval["point_cpu_pct"]),
+                                    "lower_cpu_pct": float(interval["lower_cpu_pct"]),
+                                    "upper_cpu_pct": float(interval["upper_cpu_pct"]),
+                                    "width_cpu_pct": float(interval["width_cpu_pct"]),
+                                    "is_infinite_conformal_fallback": bool(
+                                        interval["is_infinite_conformal_fallback"]
+                                    ),
+                                }
+                                for name, interval in fc["intervals"].items()
+                            },
+                        }
+                    )
         else:
             fallback_count += 1
             anom_flags[vid] = False
+            if include_signal_details:
+                forecast_details.append(
+                    {
+                        "vm_id": vid,
+                        "status": "unavailable",
+                        "reason": "No valid Phase 2 feature vector was available; observed utilization fallback was used.",
+                    }
+                )
+                anomaly_details.append(
+                    {
+                        "vm_id": vid,
+                        "status": "unavailable",
+                        "reason": "No valid Phase 2 feature vector was available.",
+                    }
+                )
             # Observe-only VMs are not fabricated into UnifiedPredictionRecord unless signals exist;
             # UncertaintyAnomalyOptimizer uses its built-in observed-CPU + fallback buffer path.
             _ = vm
@@ -536,6 +665,9 @@ def _build_vm_prediction_context(
     }
     if anomaly_detector_note is not None:
         ctx_meta["anomaly_detector_note"] = anomaly_detector_note
+    if include_signal_details:
+        ctx_meta["forecast_results"] = forecast_details
+        ctx_meta["anomaly_results"] = anomaly_details
 
     return workload_context, anom_flags, ctx_meta
 
@@ -545,6 +677,16 @@ def run_phase2_optimization(
     payload: dict[str, Any],
 ) -> dict[str, Any]:
     """Execute Phase 2 consolidation optimization using existing Task 8-10 modules & Task 9 safety."""
+    simulation_mode = bool(payload.get("_simulation_mode", False))
+    if not simulation_mode:
+        if any(
+            isinstance(spec, dict) and spec.get("forecast_signal") is not None
+            for spec in payload.get("vms", [])
+        ):
+            raise ConfigurationError(
+                "Caller forecast overrides are simulation-only; "
+                "use /api/v1/phase2/simulate/optimize."
+            )
     method = _normalize_optimizer_method(str(payload.get("method", "proposed")))
     step_index = int(payload.get("step_index", 0))
     time_step_seconds = int(payload.get("time_step_seconds", 300))
@@ -645,6 +787,7 @@ def run_phase2_optimization(
         vms=vms,
         step_index=step_index,
         use_live_phase2_signals=use_live,
+        include_signal_details=bool(payload.get("_include_comparison_signal_details", False)),
     )
 
     safe_demands: dict[str, float] | None = None
@@ -662,12 +805,18 @@ def run_phase2_optimization(
     exec_times_ms: list[float] = []
     predicted_savings_kwh = 0.0
     sla_tracker: SLAMetricsTracker | None = (
-        SLAMetricsTracker(assumptions=PDMAssumptions(time_step_seconds=float(time_step_seconds)))
+        SLAMetricsTracker(
+            assumptions=PDMAssumptions(time_step_seconds=float(time_step_seconds))
+        )
         if workload_steps is not None
         else None
     )
+    comparison_timeseries: list[dict[str, Any]] = []
 
     for idx_step, cur_step in enumerate(eval_steps):
+        energy_before = sim.cumulative_energy_kwh
+        migration_energy_before = sim.cumulative_migration_energy_kwh
+        transition_energy_before = sim.cumulative_transition_energy_kwh
         if workload_steps is not None:
             sim.update_vm_loads(step_cpu_map[cur_step])
 
@@ -722,21 +871,67 @@ def run_phase2_optimization(
             if h.state == HostPowerState.ACTIVE and len(h.allocated_vms) > 0
         }
         life_mgr.execute_wakeups(sim, list(plan.transitions), cur_step)
-        mig_events = mig_mgr.execute_plan_migrations(
-            simulator=sim,
-            migrations=list(plan.migrations),
-            step_index=cur_step,
-            safe_demands=safe_demands if isinstance(optimizer, UncertaintyAnomalyOptimizer) else None,
-            risk_meta=risk_meta if isinstance(optimizer, UncertaintyAnomalyOptimizer) else None,
-            expected_vm_ids=expected_ids,
-            expected_total_cpu=expected_cpu,
-            expected_total_ram=expected_ram,
-            predicted_plan_savings_kwh=(
-                plan.predicted_energy_savings_kwh
-                if isinstance(optimizer, UncertaintyAnomalyOptimizer)
-                else None
-            ),
+        authorized_emergency_vm_ids = {
+            m.vm_id for m in plan.migrations if m.reason in EMERGENCY_MIGRATION_REASONS
+        }
+        optimize_cluster_context = _cluster_context_key_from_cluster(sim.cluster)
+        acquired_reservations: dict[str, str] = {}
+        migrations_to_execute = list(plan.migrations)
+        if service is not None and not simulation_mode:
+            acquired_reservations, _reservation_rejections = service.reserve_migrations(
+                cluster_context=optimize_cluster_context,
+                vm_ids=[migration.vm_id for migration in plan.migrations],
+                step_index=cur_step,
+                cooldown_steps=2,
+                emergency_vm_ids=authorized_emergency_vm_ids,
+            )
+            migrations_to_execute = [
+                migration
+                for migration in plan.migrations
+                if migration.vm_id in acquired_reservations
+            ]
+        try:
+            mig_events = mig_mgr.execute_plan_migrations(
+                simulator=sim,
+                migrations=migrations_to_execute,
+                step_index=cur_step,
+                authorized_emergency_vm_ids=authorized_emergency_vm_ids,
+                safe_demands=safe_demands if isinstance(optimizer, UncertaintyAnomalyOptimizer) else None,
+                risk_meta=risk_meta if isinstance(optimizer, UncertaintyAnomalyOptimizer) else None,
+                expected_vm_ids=expected_ids,
+                expected_total_cpu=expected_cpu,
+                expected_total_ram=expected_ram,
+                predicted_plan_savings_kwh=(
+                    plan.predicted_energy_savings_kwh
+                    if isinstance(optimizer, UncertaintyAnomalyOptimizer)
+                    else None
+                ),
+            )
+        except BaseException:
+            if service is not None and not simulation_mode:
+                service.release_migration_reservations(
+                    optimize_cluster_context,
+                    acquired_reservations,
+                )
+            raise
+        successful_vm_ids = sorted(
+            {event.vm_id for event in mig_events if event.status == "executed"}
         )
+        if service is not None and not simulation_mode:
+            service.commit_successful_migrations(
+                optimize_cluster_context,
+                cur_step,
+                successful_vm_ids,
+                acquired_reservations,
+            )
+            service.release_migration_reservations(
+                optimize_cluster_context,
+                {
+                    vm_id: token
+                    for vm_id, token in acquired_reservations.items()
+                    if vm_id not in set(successful_vm_ids)
+                },
+            )
         evacuated = {
             hid for hid in prev_non_empty if len(sim.cluster.get_host(hid).allocated_vms) == 0
         }
@@ -747,22 +942,17 @@ def run_phase2_optimization(
             expected_total_memory_requested=expected_ram,
         )
 
+        active_now = {
+            h.host_id
+            for h in sim.cluster.hosts.values()
+            if h.state == HostPowerState.ACTIVE
+        }
+        host_anom = {
+            hid: any(anom_flags.get(vid, False) for vid in sim.cluster.get_host(hid).allocated_vms)
+            for hid in active_now
+        }
+        step_metrics = sim.step(vm_load_updates=step_cpu_map[cur_step])
         if sla_tracker is not None:
-            active_now = {
-                h.host_id
-                for h in sim.cluster.hosts.values()
-                if h.state == HostPowerState.ACTIVE
-            }
-            host_anom = {
-                hid: any(anom_flags.get(vid, False) for vid in sim.cluster.get_host(hid).allocated_vms)
-                for hid in active_now
-            }
-            realized_next = (
-                step_cpu_map[eval_steps[idx_step + 1]]
-                if idx_step + 1 < len(eval_steps)
-                else step_cpu_map[cur_step]
-            )
-            sim.step(vm_load_updates=realized_next)
             sla_tracker.record_step(
                 cluster=sim.cluster,
                 vms=vms,
@@ -770,6 +960,35 @@ def run_phase2_optimization(
                 host_anomaly_flags=host_anom,
                 active_host_ids_for_step=active_now,
             )
+        comparison_timeseries.append(
+            {
+                "step_index": cur_step,
+                "step_energy_kwh": round(sim.cumulative_energy_kwh - energy_before, 6),
+                "running_energy_kwh": round(step_metrics.step_energy_kwh, 6),
+                "migration_energy_kwh": round(
+                    sim.cumulative_migration_energy_kwh - migration_energy_before, 6
+                ),
+                "transition_energy_kwh": round(
+                    sim.cumulative_transition_energy_kwh - transition_energy_before, 6
+                ),
+                "cumulative_energy_kwh": round(sim.cumulative_energy_kwh, 6),
+                "active_hosts": step_metrics.active_hosts,
+                "mean_cpu_utilization_pct": round(
+                    step_metrics.mean_cpu_utilization * 100.0, 4
+                ),
+                "mean_ram_utilization_pct": round(
+                    step_metrics.mean_memory_utilization * 100.0, 4
+                ),
+                "cpu_overload_host_count": step_metrics.cpu_oversubscribed_hosts,
+                "ram_overload_host_count": step_metrics.ram_oversubscribed_hosts,
+                "empty_hosts": sum(
+                    1 for host in sim.cluster.hosts.values() if not host.allocated_vms
+                ),
+                "powered_down_hosts": sum(
+                    1 for host in sim.cluster.hosts.values() if host.state == HostPowerState.OFF
+                ),
+            }
+        )
 
     hosts_out, vms_out = _serialize_cluster_state(sim.cluster, vms)
     active_count = sum(1 for h in sim.cluster.hosts.values() if h.state == HostPowerState.ACTIVE)
@@ -780,7 +999,9 @@ def run_phase2_optimization(
     startups, shutdowns = _count_host_startups_and_shutdowns(sim.cluster)
 
     metrics: dict[str, Any] = {
-        "evaluation_mode": "multi_step_simulation" if workload_steps is not None else "single_step_plan",
+        "evaluation_mode": (
+            "multi_step_simulation" if workload_steps is not None else "single_step_simulation"
+        ),
         "steps_evaluated": len(eval_steps),
         "total_hosts": sim.cluster.total_hosts,
         "active_hosts_after": active_count,
@@ -796,6 +1017,47 @@ def run_phase2_optimization(
         "host_startups": startups,
         "host_shutdowns": shutdowns,
         "mean_execution_time_ms": round(float(np.mean(exec_times_ms)), 4) if exec_times_ms else 0.0,
+        "comparison_timeseries": comparison_timeseries,
+        "comparison_metrics": {
+            "initial_host_count": cluster_size,
+            "final_active_host_count": active_count,
+            "peak_active_host_count": max(
+                (point["active_hosts"] for point in comparison_timeseries),
+                default=0,
+            ),
+            "mean_cpu_utilization_pct": round(
+                float(np.mean([point["mean_cpu_utilization_pct"] for point in comparison_timeseries])),
+                4,
+            )
+            if comparison_timeseries
+            else 0.0,
+            "mean_ram_utilization_pct": round(
+                float(np.mean([point["mean_ram_utilization_pct"] for point in comparison_timeseries])),
+                4,
+            )
+            if comparison_timeseries
+            else 0.0,
+            "cpu_overload_host_steps": sum(
+                point["cpu_overload_host_count"] for point in comparison_timeseries
+            ),
+            "ram_overload_host_steps": sum(
+                point["ram_overload_host_count"] for point in comparison_timeseries
+            ),
+            "cpu_overload_duration_seconds": sum(
+                point["cpu_overload_host_count"] * time_step_seconds
+                for point in comparison_timeseries
+            ),
+            "ram_overload_duration_seconds": sum(
+                point["ram_overload_host_count"] * time_step_seconds
+                for point in comparison_timeseries
+            ),
+            "empty_hosts_final": comparison_timeseries[-1]["empty_hosts"]
+            if comparison_timeseries
+            else cluster_size,
+            "powered_down_hosts_final": comparison_timeseries[-1]["powered_down_hosts"]
+            if comparison_timeseries
+            else 0,
+        },
         "invariants": {
             "vm_conservation_verified": True,
             "zero_vms_on_inactive_hosts": all(
@@ -873,12 +1135,68 @@ def run_phase2_optimization(
     }
 
 
-def execute_phase2_safe_migration(payload: dict[str, Any]) -> dict[str, Any]:
+def _derive_server_safe_demands(
+    service: Phase2Service | None,
+    vm_inputs: list[dict[str, Any]],
+    vms: dict[str, VirtualMachine],
+    step_index: int,
+    simulation_mode: bool,
+) -> tuple[dict[str, float], dict[str, dict[str, Any]], set[str]]:
+    """Derive migration headroom from server state and, when available, live Phase 2 signals."""
+    if service is None:
+        return (
+            {vm_id: vm.effective_cpu_demand for vm_id, vm in vms.items()},
+            {},
+            set(),
+        )
+
+    trusted_specs = []
+    for spec in vm_inputs:
+        trusted_spec = dict(spec)
+        if not simulation_mode:
+            trusted_spec.pop("forecast_signal", None)
+        trusted_specs.append(trusted_spec)
+
+    workload_context, _, _ = _build_vm_prediction_context(
+        service=service,
+        vm_inputs=trusted_specs,
+        vms=vms,
+        step_index=step_index,
+        use_live_phase2_signals=True,
+    )
+    optimizer = UncertaintyAnomalyOptimizer(
+        config=UncertaintyAnomalyConfig(
+            cpu_safety_margin=0.85,
+            interval_strategy="hybrid_anomaly_cqr",
+        )
+    )
+    _, safe_demands, risk_meta = optimizer._compute_vm_demands_and_risk(
+        vms,
+        workload_context,
+    )
+    h1_predictions = workload_context.get("multi_horizon_predictions", {}).get(1, {})
+    invalid_forecast_vms: set[str] = set()
+    for spec in trusted_specs:
+        vm_id = str(spec["vm_id"])
+        if spec.get("features") is not None and vm_id not in h1_predictions:
+            invalid_forecast_vms.add(vm_id)
+    return safe_demands, risk_meta, invalid_forecast_vms
+
+
+def execute_phase2_safe_migration(
+    payload: dict[str, Any],
+    service: Phase2Service | None = None,
+) -> dict[str, Any]:
     """Execute proposed VM migrations and host power-state transitions through Task 9 safety guards."""
     step_index = int(payload.get("step_index", 10))
     time_step_seconds = int(payload.get("time_step_seconds", 300))
     idle_target = HostPowerState(str(payload.get("idle_target_state", "STANDBY")).upper())
-    safety_margin = float(payload.get("cpu_safety_margin", 0.85))
+    simulation_mode = bool(payload.get("_simulation_mode", False))
+    safety_margin = (
+        float(payload.get("cpu_safety_margin", 0.85))
+        if simulation_mode
+        else 0.85
+    )
     cooldown_steps = int(payload.get("cooldown_steps", 2))
 
     cluster, tiers = _build_cluster_hosts_and_tiers(
@@ -894,24 +1212,44 @@ def execute_phase2_safe_migration(payload: dict[str, Any]) -> dict[str, Any]:
     )
     vms = _place_initial_vms(sim, list(payload["vms"]), require_explicit_hosts=True)
 
-    last_mig_step_raw = payload.get("last_migrated_step", {})
-    for vid, st in last_mig_step_raw.items():
-        if isinstance(st, bool) or int(st) > step_index:
-            raise ConfigurationError(
-                f"Invalid last_migrated_step[{vid!r}]={st} for current step_index={step_index}."
-            )
-
     safe_demands_raw = payload.get("safe_demands")
-    safe_demands: dict[str, float] | None = None
     if safe_demands_raw is not None:
-        safe_demands = {}
         for vid, val in safe_demands_raw.items():
+            if vid not in vms:
+                raise ConfigurationError(
+                    f"safe_demands contains unknown vm_id '{vid}'.",
+                    details={"known_vm_ids": sorted(vms.keys()), "unknown_vm_id": vid},
+                )
             fval = float(val)
             if isinstance(val, bool) or not math.isfinite(fval) or fval < 0.0:
                 raise ConfigurationError(f"safe_demands[{vid!r}] must be finite >= 0, got {val!r}.")
-            safe_demands[str(vid)] = fval
 
-    invalid_forecast_vms = {str(v) for v in payload.get("invalid_forecast_vms", [])}
+    for spec in payload["vms"]:
+        if spec.get("forecast_signal") is not None and not simulation_mode:
+            raise ConfigurationError(
+                "Caller forecast_signal overrides are simulation-only; "
+                "use /api/v1/phase2/simulate/migrate for experimental overrides."
+            )
+
+    safe_demands, risk_meta, invalid_forecast_vms = _derive_server_safe_demands(
+        service=service,
+        vm_inputs=list(payload["vms"]),
+        vms=vms,
+        step_index=step_index,
+        simulation_mode=simulation_mode,
+    )
+    if simulation_mode and safe_demands_raw is not None:
+        safe_demands = {vm_id: float(demand) for vm_id, demand in safe_demands_raw.items()}
+    if simulation_mode:
+        invalid_forecast_vms = {
+            str(vm_id) for vm_id in payload.get("invalid_forecast_vms", [])
+        }
+        unknown_invalid = sorted(invalid_forecast_vms - set(vms.keys()))
+        if unknown_invalid:
+            raise ConfigurationError(
+                f"invalid_forecast_vms contains unknown VM IDs: {unknown_invalid}.",
+                details={"known_vm_ids": sorted(vms.keys()), "unknown_vm_ids": unknown_invalid},
+            )
 
     # Task 9 safety managers run unconditionally with strict gates enabled (no bypass)
     mig_mgr = SafeMigrationManager(
@@ -922,7 +1260,25 @@ def execute_phase2_safe_migration(payload: dict[str, Any]) -> dict[str, Any]:
         enforce_safe_headroom=True,
         enforce_benefit_gate=True,
     )
-    for vid, st in last_mig_step_raw.items():
+    cluster_context = _cluster_context_key(payload["hosts"])
+    if service is not None and not simulation_mode:
+        last_migrated_steps = service.get_server_migration_history(cluster_context)
+    else:
+        last_migrated_steps = {}
+    if simulation_mode and not last_migrated_steps:
+        for vm_id, step in payload.get("last_migrated_step", {}).items():
+            if vm_id not in vms:
+                raise ConfigurationError(
+                    f"last_migrated_step contains unknown VM ID '{vm_id}'.",
+                    details={"known_vm_ids": sorted(vms.keys()), "unknown_vm_id": vm_id},
+                )
+            if isinstance(step, bool) or int(step) > step_index:
+                raise ConfigurationError(
+                    f"Invalid last_migrated_step[{vm_id!r}]={step} "
+                    f"for current step_index={step_index}."
+                )
+            last_migrated_steps[str(vm_id)] = int(step)
+    for vid, st in last_migrated_steps.items():
         mig_mgr._last_migrated_step[str(vid)] = int(st)
 
     life_mgr = HostLifecycleManager(
@@ -931,15 +1287,36 @@ def execute_phase2_safe_migration(payload: dict[str, Any]) -> dict[str, Any]:
         enforce_benefit_gate=True,
     )
 
-    migrations = [
-        MigrationAction(
-            vm_id=str(m["vm_id"]),
-            source_host_id=str(m["source_host_id"]),
-            target_host_id=str(m["target_host_id"]),
-            reason=str(m.get("reason", "consolidation")),
+    authorized_emergency_vm_ids: set[str] = set()
+    migrations: list[MigrationAction] = []
+    for raw_migration in payload.get("migrations", []):
+        vm_id = str(raw_migration["vm_id"])
+        source_host_id = str(raw_migration["source_host_id"])
+        server_emergency = False
+        if source_host_id in cluster.hosts and vm_id in vms:
+            source_host = cluster.get_host(source_host_id)
+            source_safe_sum = sum(
+                safe_demands.get(host_vm.vm_id, host_vm.effective_cpu_demand)
+                for host_vm in source_host.allocated_vms.values()
+            )
+            source_overloaded = (
+                source_safe_sum > source_host.cpu_capacity + 1e-7
+            )
+            anomaly_evidence = bool(
+                risk_meta.get(vm_id, {}).get("anomaly_flag", False)
+                or float(risk_meta.get(vm_id, {}).get("anomaly_severity", 0.0)) >= 0.40
+            )
+            server_emergency = source_overloaded or anomaly_evidence
+        if server_emergency:
+            authorized_emergency_vm_ids.add(vm_id)
+        migrations.append(
+            MigrationAction(
+                vm_id=vm_id,
+                source_host_id=source_host_id,
+                target_host_id=str(raw_migration["target_host_id"]),
+                reason="overload_relief" if server_emergency else "consolidation",
+            )
         )
-        for m in payload.get("migrations", [])
-    ]
     transitions = [
         HostTransitionAction(
             host_id=str(t["host_id"]),
@@ -959,17 +1336,111 @@ def execute_phase2_safe_migration(payload: dict[str, Any]) -> dict[str, Any]:
     }
 
     wake_events = life_mgr.execute_wakeups(sim, transitions, step_index)
-    mig_events = mig_mgr.execute_plan_migrations(
-        simulator=sim,
-        migrations=migrations,
-        step_index=step_index,
-        safe_demands=safe_demands,
-        invalid_forecast_vms=invalid_forecast_vms,
-        expected_vm_ids=expected_ids,
-        expected_total_cpu=expected_cpu,
-        expected_total_ram=expected_ram,
-        predicted_plan_savings_kwh=None,
+    acquired_reservations: dict[str, str] = {}
+    reservation_rejections: dict[str, str] = {}
+    migrations_to_execute = migrations
+    if service is not None and not simulation_mode:
+        acquired_reservations, reservation_rejections = service.reserve_migrations(
+            cluster_context=cluster_context,
+            vm_ids=[migration.vm_id for migration in migrations],
+            step_index=step_index,
+            cooldown_steps=cooldown_steps,
+            emergency_vm_ids=authorized_emergency_vm_ids,
+            simulation_history=last_migrated_steps if simulation_mode else None,
+        )
+        migrations_to_execute = [
+            migration
+            for migration in migrations
+            if migration.vm_id in acquired_reservations
+        ]
+
+    try:
+        mig_events = mig_mgr.execute_plan_migrations(
+            simulator=sim,
+            migrations=migrations_to_execute,
+            step_index=step_index,
+            authorized_emergency_vm_ids=authorized_emergency_vm_ids,
+            safe_demands=safe_demands,
+            invalid_forecast_vms=invalid_forecast_vms,
+            expected_vm_ids=expected_ids,
+            expected_total_cpu=expected_cpu,
+            expected_total_ram=expected_ram,
+            predicted_plan_savings_kwh=None,
+        )
+    except BaseException:
+        if service is not None and not simulation_mode:
+            service.release_migration_reservations(
+                cluster_context,
+                acquired_reservations,
+            )
+        raise
+
+    successful_vm_ids = sorted(
+        {event.vm_id for event in mig_events if event.status == "executed"}
     )
+    if service is not None and not simulation_mode:
+        service.commit_successful_migrations(
+            cluster_context,
+            step_index,
+            successful_vm_ids,
+            acquired_reservations,
+        )
+        service.release_migration_reservations(
+            cluster_context,
+            {
+                vm_id: token
+                for vm_id, token in acquired_reservations.items()
+                if vm_id not in set(successful_vm_ids)
+            },
+        )
+
+    reservation_events = [
+        MigrationEvent(
+            step_index=step_index,
+            vm_id=migration.vm_id,
+            source_host_id=migration.source_host_id,
+            target_host_id=migration.target_host_id,
+            status="rejected",
+            reason=migration.reason,
+            rejection_reason=reservation_rejections[migration.vm_id],
+            migration_energy_kwh=0.0,
+            rollback_verified=False,
+        )
+        for migration in migrations
+        if migration.vm_id in reservation_rejections
+    ]
+    reservation_event_keys = {
+        (
+            event.vm_id,
+            event.source_host_id,
+            event.target_host_id,
+        )
+        for event in reservation_events
+    }
+    mig_events_by_key: dict[tuple[str, str, str], list[MigrationEvent]] = {}
+    for event in mig_events:
+        key = (event.vm_id, event.source_host_id, event.target_host_id)
+        mig_events_by_key.setdefault(key, []).append(event)
+    ordered_mig_events: list[MigrationEvent] = []
+    for migration in migrations:
+        key = (
+            migration.vm_id,
+            migration.source_host_id,
+            migration.target_host_id,
+        )
+        if key in reservation_event_keys:
+            ordered_mig_events.extend(
+                event
+                for event in reservation_events
+                if (
+                    event.vm_id == migration.vm_id
+                    and event.source_host_id == migration.source_host_id
+                    and event.target_host_id == migration.target_host_id
+                )
+            )
+        elif mig_events_by_key.get(key):
+            ordered_mig_events.append(mig_events_by_key[key].pop(0))
+    mig_events = ordered_mig_events
     evacuated = {
         hid for hid in previously_non_empty if len(sim.cluster.get_host(hid).allocated_vms) == 0
     }
@@ -983,6 +1454,28 @@ def execute_phase2_safe_migration(payload: dict[str, Any]) -> dict[str, Any]:
         expected_total_memory_requested=expected_ram,
     )
     hosts_out, vms_out = _serialize_cluster_state(sim.cluster, vms)
+    migration_statistics = mig_mgr.get_statistics()
+    if reservation_events:
+        migration_statistics["rejected_migrations"] = (
+            int(migration_statistics["rejected_migrations"]) + len(reservation_events)
+        )
+        migration_statistics["total_migration_attempts"] = (
+            int(migration_statistics["total_migration_attempts"]) + len(reservation_events)
+        )
+        reservation_reason_counts: dict[str, int] = {}
+        for event in reservation_events:
+            reason = str(event.rejection_reason or "reservation_rejected")
+            reservation_reason_counts[reason] = reservation_reason_counts.get(reason, 0) + 1
+        combined_rejection_reasons = dict(
+            migration_statistics["rejection_reasons"]
+        )
+        for reason, count in reservation_reason_counts.items():
+            combined_rejection_reasons[reason] = (
+                combined_rejection_reasons.get(reason, 0) + count
+            )
+        migration_statistics["rejection_reasons"] = dict(
+            sorted(combined_rejection_reasons.items())
+        )
 
     return {
         "simulation_only": True,
@@ -1002,7 +1495,7 @@ def execute_phase2_safe_migration(payload: dict[str, Any]) -> dict[str, Any]:
             "atomic_rollback_and_vm_conservation",
             "empty_host_only_powerdown_and_transition_benefit_gate",
         ],
-        "migration_statistics": mig_mgr.get_statistics(),
+        "migration_statistics": migration_statistics,
         "lifecycle_statistics": life_mgr.get_statistics(),
         "migration_events": [e.to_dict() for e in mig_events],
         "lifecycle_events": [e.to_dict() for e in (wake_events + down_events)],
@@ -1034,7 +1527,10 @@ def execute_phase2_safe_migration(payload: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def evaluate_phase2_sla_metrics(payload: dict[str, Any]) -> dict[str, Any]:
+def evaluate_phase2_sla_metrics(
+    payload: dict[str, Any],
+    service: Phase2Service | None = None,
+) -> dict[str, Any]:
     """Evaluate realized multi-step telemetry strictly using SLAMetricsTracker."""
     try:
         assumptions = PDMAssumptions(
@@ -1048,9 +1544,13 @@ def evaluate_phase2_sla_metrics(payload: dict[str, Any]) -> dict[str, Any]:
     except ValueError as exc:
         raise ConfigurationError(str(exc)) from exc
     tracker = SLAMetricsTracker(assumptions=assumptions)
+    hypothetical = bool(payload.get("hypothetical", False))
 
     for step_idx, step in enumerate(payload["steps"]):
+        step_index_hint = step.get("step_index")
+        ledger_step_index = int(step_idx if step_index_hint is None else step_index_hint)
         cluster, _ = _build_cluster_hosts_and_tiers(host_specs=step["hosts"], cluster_cfg=None)
+        cluster_context = _cluster_context_key(step["hosts"])
         vms: dict[str, VirtualMachine] = {}
         seen_vms: set[str] = set()
         for vspec in step["vms"]:
@@ -1083,6 +1583,16 @@ def evaluate_phase2_sla_metrics(payload: dict[str, Any]) -> dict[str, Any]:
         if unknown_mig:
             raise ConfigurationError(
                 f"SLA step {step_idx}: migrated_vm_ids references unknown VMs {unknown_mig}."
+            )
+        if migrated_ids and not hypothetical:
+            if service is None:
+                raise ConfigurationError(
+                    "Standalone operational SLA migration claims require a server migration ledger."
+                )
+            service.verify_sla_migration_claim(
+                cluster_context=cluster_context,
+                step_index=ledger_step_index,
+                migrated_vm_ids=migrated_ids,
             )
         anom_flags = {str(k): bool(v) for k, v in step.get("host_anomaly_flags", {}).items()}
         active_ids = {
@@ -1126,7 +1636,14 @@ def evaluate_phase2_sla_metrics(payload: dict[str, Any]) -> dict[str, Any]:
             "vms_with_positive_demand": computed["vms_with_positive_demand"],
         },
         "assumptions": computed["assumptions"],
-        "provenance": computed["provenance"],
+        "provenance": {
+            **computed["provenance"],
+            "migration_claim_mode": (
+                "hypothetical_simulation"
+                if hypothetical
+                else "server_verified_successful_migrations"
+            ),
+        },
     }
 
 
